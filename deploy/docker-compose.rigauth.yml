@@ -1,6 +1,9 @@
 services:
   front:
     image: ghcr.io/eveseat/seat:5.0.110
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "false"
     networks:
       - traefik
       - seat-internal
@@ -14,8 +17,14 @@ services:
       - "traefik.http.services.rigauth-front.loadbalancer.server.port=8080"
   worker:
     image: ghcr.io/eveseat/seat:5.0.110
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "false"
   scheduler:
     image: ghcr.io/eveseat/seat:5.0.110
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "false"
 
 networks:
   traefik:
