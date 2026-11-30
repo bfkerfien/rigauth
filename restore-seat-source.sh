@@ -47,6 +47,8 @@ python3 "$SCRIPT_DIR/apply-exploration-navigation.py" "$DEST/seat-docker/package
 cp -a "$SCRIPT_DIR/custom/seat-web/." "$DEST/seat-docker/packages/eveseat/web/"
 mkdir -p "$DEST/seat-docker/packages/assetmgr"
 cp -a "$SCRIPT_DIR/custom/assetmgr/." "$DEST/seat-docker/packages/assetmgr/"
+mkdir -p "$DEST/seat-docker/packages/seat-ship-production"
+cp -a "$SCRIPT_DIR/custom/seat-ship-production/." "$DEST/seat-docker/packages/seat-ship-production/"
 cp "$SCRIPT_DIR/sources.lock.json" "$DEST/sources.lock.json"
 trap - ERR
 echo "Restored pinned SeAT sources, custom modules, and Asset Manager to $DEST"

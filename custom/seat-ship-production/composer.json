@@ -1,0 +1,18 @@
+{
+  "name": "triglavian/seat-ship-production",
+  "description": "Crane and Bustard production planning pages for SeAT",
+  "type": "seat-plugin",
+  "license": "GPL-2.0",
+  "autoload": {
+    "psr-4": {
+      "Triglavian\\ShipProduction\\": "src/"
+    }
+  },
+  "extra": {
+    "laravel": {
+      "providers": [
+        "Triglavian\\ShipProduction\\ShipProductionServiceProvider"
+      ]
+    }
+  }
+}

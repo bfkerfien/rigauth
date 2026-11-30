@@ -25,8 +25,8 @@
   </header>
 
   <nav class="navtabs" aria-label="Ship production pages">
-    <a class="tab {{ $ship === 'Bustard' ? 'active' : '' }}" href="{{ route('seatcore::production.bustard') }}" {{ $ship === 'Bustard' ? 'aria-current=page' : '' }}>Bustard</a>
-    <a class="tab {{ $ship === 'Crane' ? 'active' : '' }}" href="{{ route('seatcore::production.crane') }}" {{ $ship === 'Crane' ? 'aria-current=page' : '' }}>Crane</a>
+    <a class="tab {{ $ship === 'Bustard' ? 'active' : '' }}" href="{{ route('ship-production::production.bustard') }}" {{ $ship === 'Bustard' ? 'aria-current=page' : '' }}>Bustard</a>
+    <a class="tab {{ $ship === 'Crane' ? 'active' : '' }}" href="{{ route('ship-production::production.crane') }}" {{ $ship === 'Crane' ? 'aria-current=page' : '' }}>Crane</a>
   </nav>
 
   <section class="panel">

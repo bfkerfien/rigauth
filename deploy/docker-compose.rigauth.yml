@@ -1,0 +1,23 @@
+services:
+  front:
+    image: ghcr.io/eveseat/seat:5.0.110
+    networks:
+      - traefik
+      - seat-internal
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik"
+      - "traefik.http.routers.rigauth.rule=Host(\"triglavianconsortium.com\") || Host(\"auth.triglavianconsortium.com\")"
+      - "traefik.http.routers.rigauth.entrypoints=websecure"
+      - "traefik.http.routers.rigauth.tls=true"
+      - "traefik.http.routers.rigauth.tls.certresolver=letsencrypt"
+      - "traefik.http.services.rigauth-front.loadbalancer.server.port=8080"
+  worker:
+    image: ghcr.io/eveseat/seat:5.0.110
+  scheduler:
+    image: ghcr.io/eveseat/seat:5.0.110
+
+networks:
+  traefik:
+    external: true
+    name: traefik

@@ -20,6 +20,14 @@ Asset Manager's UI and local tables are included. Review its live SeAT authoriza
 
 Do not commit a server `.env` file or generated credentials here. Keep deployment secrets on each server.
 
+## Install SeAT at triglavianconsortium.com
+
+SeAT runs from the official SeAT Docker image, pinned to the current official release. The deployment overlay routes the root domain through the server's existing Traefik network. Rig Auth uses its own Compose project and MariaDB volume, separate from Buyback.
+
+On the SeAT host, clone this repository to /opt/rigauth, then run bash /opt/rigauth/deploy/install-seat.sh.
+
+The installer backs up the server .env and package tree, preserves the EVE SSO callback, sets the public app URL, installs the local SeAT plugins, and starts the web, worker, scheduler, Redis, and MariaDB services. Crane and Bustard are loaded by the local Triglavian Ship Production SeAT plugin.
+
 ## Deploy the reaction planner
 
 After pulling this repository on the SeAT host, run the deployment script from `/opt/rigauth`:
