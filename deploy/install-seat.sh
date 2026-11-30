@@ -81,6 +81,19 @@ compose config --quiet
 compose pull
 compose up -d
 
+echo "Removing the unsupported EVE SSO scope from SeAT profiles."
+attempt=0
+fixed=0
+while (( attempt < 90 )); do
+  attempt=$((attempt + 1))
+  if docker exec rigauth-front-1 php artisan tinker --execute='$profiles=collect(setting("sso_scopes",true)); $removed=0; $profiles->each(function($p) use (&$removed){$before=count($p->scopes); $p->scopes=array_values(array_filter($p->scopes,fn($s)=>$s!=="esi-corporations.read_projects.v1")); $removed += $before-count($p->scopes);}); setting(["sso_scopes",$profiles],true); echo "Removed ".$removed." unsupported scope occurrence(s).".PHP_EOL;' ; then
+    fixed=1
+    break
+  fi
+  sleep 5
+done
+[[ "$fixed" -eq 1 ]] || { echo "STOP: SeAT SSO scopes could not be updated after startup."; exit 1; }
+
 echo "SeAT containers launched with official image ghcr.io/eveseat/seat:5.0.110."
 echo "Public app: https://triglavianconsortium.com"
 echo "EVE SSO callback remains https://auth.triglavianconsortium.com/auth/eve/callback."
