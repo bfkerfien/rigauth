@@ -4,14 +4,15 @@ REPO="/opt/rigauth"
 ENV_FILE="/etc/potchven-finances-seat-sync.env"
 RUNTIME="/opt/potchven-finances-sync-runtime"
 IMAGE="node:22-bookworm-slim"
-SEAT_CONTAINER="seat-docker-front-1"
+SEAT_CONTAINER="${SEAT_FRONT_CONTAINER:-rigauth-front-1}"
+DB_CONTAINER="${SEAT_DB_CONTAINER:-rigauth-mariadb-1}"
 
+[[ "$EUID" -eq 0 ]] || { echo "STOP: run this script as root"; exit 1; }
 [[ -f "$REPO/finance-sync/sync-finances-seat-db.js" ]] || { echo "STOP: finance sync worker missing"; exit 1; }
 [[ -f "$REPO/finance-sync/bootstrap-finances-from-seat.js" ]] || { echo "STOP: finance bootstrap missing"; exit 1; }
-docker inspect "$SEAT_CONTAINER" >/dev/null 2>&1 || { echo "STOP: SeAT front container is not running"; exit 1; }
+docker inspect "$SEAT_CONTAINER" >/dev/null 2>&1 || { echo "STOP: SeAT front container is not running: $SEAT_CONTAINER"; exit 1; }
+docker inspect "$DB_CONTAINER" >/dev/null 2>&1 || { echo "STOP: SeAT MariaDB container is not running: $DB_CONTAINER"; exit 1; }
 
-# Use SeAT's own EVE SSO application credentials. Refresh tokens issued to
-# SeAT cannot safely be refreshed with a different standalone app's client ID.
 EVE_CLIENT_ID="$(docker exec "$SEAT_CONTAINER" printenv EVE_CLIENT_ID)"
 EVE_CLIENT_SECRET="$(docker exec "$SEAT_CONTAINER" printenv EVE_CLIENT_SECRET)"
 DB_USER="$(docker exec "$SEAT_CONTAINER" printenv DB_USERNAME)"
@@ -34,7 +35,7 @@ trap 'rm -f "$TMP"; unset EVE_CLIENT_SECRET DB_PASS' EXIT
   printf 'TOKEN_ENCRYPTION_KEY=%s\n' "$KEY"
   printf 'EVE_CLIENT_ID=%s\n' "$EVE_CLIENT_ID"
   printf 'EVE_CLIENT_SECRET=%s\n' "$EVE_CLIENT_SECRET"
-  printf 'FIN_DB_HOST=seat-docker-mariadb-1\n'
+  printf 'FIN_DB_HOST=%s\n' "$DB_CONTAINER"
   printf 'FIN_DB_PORT=3306\n'
   printf 'FIN_DB_NAME=%s\n' "$DB_NAME"
   printf 'FIN_DB_USER=%s\n' "$DB_USER"
