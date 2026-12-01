@@ -21,7 +21,7 @@ echo "Backing up SeAT database '$DB_NAME' to $BACKUP"
 docker exec -e MYSQL_PWD="$DB_ROOT_PASSWORD" "$DB_CONTAINER" mariadb-dump -u root --single-transaction --routines --triggers "$DB_NAME" > "$BACKUP"
 chmod 600 "$BACKUP"
 echo "Dropping ONLY existing fin_* tables (all other SeAT data is untouched)..."
-TABLES="$(docker exec -e MYSQL_PWD="$DB_ROOT_PASSWORD" "$DB_CONTAINER" mariadb -u root -N -e "SELECT table_name FROM information_schema.tables WHERE table_schema='''${DB_NAME}''' AND table_name LIKE 'fin\\\\_%'")"
+TABLES="$(docker exec -e MYSQL_PWD="$DB_ROOT_PASSWORD" "$DB_CONTAINER" mariadb -u root -N -e "SELECT table_name FROM information_schema.tables WHERE table_schema='${DB_NAME}' AND table_name LIKE 'fin\\_%'")"
 {
   echo "SET FOREIGN_KEY_CHECKS=0;"
   while IFS= read -r table; do
