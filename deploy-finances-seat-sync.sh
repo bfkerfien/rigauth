@@ -10,6 +10,7 @@ DB_CONTAINER="seat-docker-front-1"
 
 [[ -f "$ARCHIVE" ]] || { echo "STOP: archived finance configuration not found: $ARCHIVE"; exit 1; }
 [[ -f "$REPO/finance-sync/sync-finances-seat-db.js" ]] || { echo "STOP: finance sync worker missing"; exit 1; }
+[[ -f "$REPO/finance-sync/bootstrap-finances-from-seat.js" ]] || { echo "STOP: finance bootstrap missing"; exit 1; }
 docker inspect "$DB_CONTAINER" >/dev/null 2>&1 || { echo "STOP: SeAT front container is not running"; exit 1; }
 
 TMP="$(mktemp)"
@@ -50,5 +51,7 @@ systemctl enable --now potchven-finances-seat-sync.timer
 
 echo "Private sync configuration installed at $ENV_FILE (mode 0600)."
 echo "Node runtime dependencies installed at $RUNTIME."
-echo "Timer enabled. Running one immediate sync..."
+echo "Timer enabled. Provisioning the three configured SeAT characters and corporation..."
+/usr/local/sbin/potchven-finance-sync --bootstrap-only
+echo "Running one immediate finance sync..."
 /usr/local/sbin/potchven-finance-sync
