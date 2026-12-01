@@ -9,7 +9,10 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP="$BACKUP_DIR/seat-before-finance-reset-$STAMP.sql"
 [[ -f "$SCHEMA" ]] || { echo "Missing schema: $SCHEMA"; exit 1; }
 docker inspect "$DB_CONTAINER" >/dev/null 2>&1 || { echo "MariaDB container not found: $DB_CONTAINER"; exit 1; }
-read -r -s -p "SeAT MariaDB root password: " DB_ROOT_PASSWORD; echo
+DB_ROOT_PASSWORD="${MYSQL_ROOT_PASSWORD:-${MARIADB_ROOT_PASSWORD:-}}"
+if [[ -z "$DB_ROOT_PASSWORD" ]]; then
+  read -r -s -p "SeAT MariaDB root password: " DB_ROOT_PASSWORD; echo
+fi
 trap 'unset DB_ROOT_PASSWORD' EXIT
 mkdir -p "$BACKUP_DIR"
 echo "Backing up SeAT database to $BACKUP"
@@ -28,4 +31,4 @@ echo "Creating fresh Potchven Finance tables..."
 docker exec -i -e MYSQL_PWD="$DB_ROOT_PASSWORD" "$DB_CONTAINER" mariadb -u root "$DB_NAME" < "$SCHEMA"
 echo "Schema created successfully."
 echo "Full pre-reset backup: $BACKUP"
-echo "Next: configure three character owner IDs and encrypted EVE OAuth credentials for the finance sync worker."
+echo "Next: run sudo bash ./deploy-finances-seat-sync.sh to provision the three SeAT characters and start live syncing."
