@@ -21,7 +21,7 @@ trap 'unset DB_PASS' EXIT
 echo "Checking SeAT database account permissions..."
 docker exec -e MYSQL_PWD="$DB_PASS" "$DB_CONTAINER" mariadb -u "$DB_USER" "$DB_NAME" -N -e "SELECT 1" >/dev/null
 CHECK_TABLE="__potchven_finance_permission_check_$$"
-docker exec -e MYSQL_PWD="$DB_PASS" "$DB_CONTAINER" mariadb -u "$DB_USER" "$DB_NAME" -e "CREATE TABLE `$CHECK_TABLE` (id INT); DROP TABLE `$CHECK_TABLE`;"
+docker exec -e MYSQL_PWD="$DB_PASS" "$DB_CONTAINER" mariadb -u "$DB_USER" "$DB_NAME" -e "CREATE TABLE ${CHECK_TABLE} (id INT); DROP TABLE ${CHECK_TABLE};"
 mkdir -p "$BACKUP_DIR"
 echo "Backing up SeAT database '$DB_NAME' to $BACKUP"
 docker exec -e MYSQL_PWD="$DB_PASS" "$DB_CONTAINER" mariadb-dump -u "$DB_USER" --single-transaction --routines --triggers "$DB_NAME" > "$BACKUP"
