@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCHEMA="$ROOT/database/potchven-finances-schema.sql"
-DB_CONTAINER="\${SEAT_DB_CONTAINER:-rigauth-mariadb-1}"
-FRONT_CONTAINER="\${SEAT_FRONT_CONTAINER:-rigauth-front-1}"
-BACKUP_DIR="\${FINANCE_BACKUP_DIR:-/root}"
+DB_CONTAINER="${SEAT_DB_CONTAINER:-rigauth-mariadb-1}"
+FRONT_CONTAINER="${SEAT_FRONT_CONTAINER:-rigauth-front-1}"
+BACKUP_DIR="${FINANCE_BACKUP_DIR:-/root}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP="$BACKUP_DIR/seat-before-finance-reset-$STAMP"
 
@@ -21,7 +21,7 @@ trap 'unset DB_PASS' EXIT
 echo "Checking SeAT database account permissions..."
 docker exec -e MYSQL_PWD="$DB_PASS" "$DB_CONTAINER" mariadb -u "$DB_USER" "$DB_NAME" -N -e "SELECT 1" >/dev/null
 CHECK_TABLE="__potchven_finance_permission_check_$$"
-docker exec -e MYSQL_PWD="$DB_PASS" "$DB_CONTAINER" mariadb -u "$DB_USER" "$DB_NAME" -e "CREATE TABLE \`$CHECK_TABLE\` (id INT); DROP TABLE \`$CHECK_TABLE\`;"
+docker exec -e MYSQL_PWD="$DB_PASS" "$DB_CONTAINER" mariadb -u "$DB_USER" "$DB_NAME" -e "CREATE TABLE `$CHECK_TABLE` (id INT); DROP TABLE `$CHECK_TABLE`;"
 mkdir -p "$BACKUP_DIR"
 echo "Backing up SeAT database '$DB_NAME' to $BACKUP"
 docker exec -e MYSQL_PWD="$DB_PASS" "$DB_CONTAINER" mariadb-dump -u "$DB_USER" --single-transaction --routines --triggers "$DB_NAME" > "$BACKUP"
@@ -29,11 +29,11 @@ docker exec -e MYSQL_PWD="$DB_PASS" "$DB_CONTAINER" mariadb-dump -u "$DB_USER" -
 chmod 600 "$BACKUP"
 
 echo "Dropping ONLY existing fin_* tables (all other SeAT data is untouched)..."
-TABLES="$(docker exec -e MYSQL_PWD="$DB_PASS" "$DB_CONTAINER" mariadb -u "$DB_USER" -N -e "SELECT table_name FROM information_schema.tables WHERE table_schema='\${DB_NAME}' AND table_name LIKE 'fin\\\\_%'")"
+TABLES="$(docker exec -e MYSQL_PWD="$DB_PASS" "$DB_CONTAINER" mariadb -u "$DB_USER" -N -e "SELECT table_name FROM information_schema.tables WHERE table_schema='${DB_NAME}' AND table_name LIKE 'fin\\_%'")"
 {
   echo "SET FOREIGN_KEY_CHECKS=0;"
   while IFS= read -r table; do
-    [[ -n "$table" ]] && printf 'DROP TABLE IF EXISTS \`%s\`;\n' "$table"
+    [[ -n "$table" ]] && printf 'DROP TABLE IF EXISTS `%s`;\n' "$table"
   done <<< "$TABLES"
   echo "SET FOREIGN_KEY_CHECKS=1;"
 } | docker exec -i -e MYSQL_PWD="$DB_PASS" "$DB_CONTAINER" mariadb -u "$DB_USER" "$DB_NAME"
