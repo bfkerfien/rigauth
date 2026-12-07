@@ -273,6 +273,7 @@
 
   <nav class="tf-tabs" aria-label="Finance dashboard sections">
     <button type="button" class="tf-tab-button active" data-tf-tab="main">Main</button>
+    <button type="button" class="tf-tab-button" data-tf-tab="assets">Assets</button>
     <button type="button" class="tf-tab-button" data-tf-tab="finances">Finances</button>
     <button type="button" class="tf-tab-button" data-tf-tab="isk-hour">ISK per Hour</button>
   </nav>
@@ -334,6 +335,43 @@
     <div class="alert alert-warning">Finance tables have not been imported yet. Import the standalone finance database into SeAT using the fin_ prefix, then reload this page.</div>
   @endif
 
+  </section>
+  <section class="tf-tab-content" id="tf-tab-assets" aria-label="Assets">
+    <section class="tf-panel">
+      <div class="tf-panel-head"><h3>Pochven Asset Valuation</h3></div>
+      <div class="tf-panel-body">
+        <p class="tf-muted small">Three tracked characters and corporation inventory in NPC stations throughout Pochven. Jita buy prices are used; telemetry type 89219 is fixed at 300,000 ISK per unit. Corporation Hangar Division 3 (CorpSAG3) is excluded.</p>
+        <div class="row mb-3">
+          <div class="col-md-4"><div class="tf-metric"><div class="tf-metric-label">Character Assets</div><div class="tf-metric-value">{{ number_format($assetLedgerCharacterTotal, 0) }} ISK</div></div></div>
+          <div class="col-md-4"><div class="tf-metric"><div class="tf-metric-label">Corporation Assets</div><div class="tf-metric-value">{{ number_format($assetLedgerCorporationTotal, 0) }} ISK</div></div></div>
+          <div class="col-md-4"><div class="tf-metric"><div class="tf-metric-label">Total Pochven Assets</div><div class="tf-metric-value">{{ number_format($assetLedgerTotal, 0) }} ISK</div></div></div>
+        </div>
+        @if(!$assetManagerAvailable)
+          <div class="alert alert-warning">Asset Manager tables are not installed. Asset inventory cannot be displayed until Asset Manager is installed and synchronized.</div>
+        @elseif(!$assetLedgerRows->count())
+          <div class="alert alert-info">No qualifying Pochven assets were found in the latest Asset Manager inventory. Check that the three character owners and corporation have completed an asset sync.</div>
+        @endif
+        <div class="table-responsive">
+          <table class="table table-sm table-striped">
+            <thead><tr><th>Owner</th><th>Item</th><th>Quantity</th><th>Location</th><th class="text-right">Jita Buy / Unit</th><th class="text-right">Total Value</th></tr></thead>
+            <tbody>
+            @forelse($assetLedgerRows as $asset)
+              <tr>
+                <td>{{ $asset->owner_name }}</td>
+                <td>{{ $asset->item_name }} <span class="text-muted small">({{ $asset->type_id }})</span></td>
+                <td>{{ number_format($asset->quantity) }}</td>
+                <td>{{ $asset->location_name }}</td>
+                <td class="text-right">@if($asset->unit_price !== null){{ number_format($asset->unit_price, 2) }} ISK @else<span class="text-warning">No Jita buy quote</span>@endif</td>
+                <td class="text-right">@if($asset->line_value !== null){{ number_format($asset->line_value, 2) }} ISK @else—@endif</td>
+              </tr>
+            @empty
+              <tr><td colspan="6" class="text-center text-muted py-4">No Pochven asset rows to display.</td></tr>
+            @endforelse
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </section>
   <section class="tf-tab-content" id="tf-tab-finances" aria-label="Finances">
   <details class="tf-panel tf-collapsible">
