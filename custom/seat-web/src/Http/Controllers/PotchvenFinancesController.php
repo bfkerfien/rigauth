@@ -424,6 +424,97 @@ class PotchvenFinancesController extends Controller
                     ->sum('s.balance_isk');
             }
         }
+        // Detailed Pochven asset ledger: only the three active finance characters
+        // plus the active corporation. Values use Jita BUY prices; telemetry is fixed.
+        $assetLedgerRows = collect();
+        $assetLedgerCharacterTotal = 0.0;
+        $assetLedgerCorporationTotal = 0.0;
+        $assetLedgerTotal = 0.0;
+        if ($assetManagerAvailable && $has('fin_owners') && $has('staStations') && $has('solar_systems')) {
+            $ledgerOwners = $db->table('fin_owners')->where('is_active', 1)->get();
+            $ledgerCharacterIds = $ledgerOwners->where('owner_type', 'character')->pluck('eve_id')->map(fn ($id) => (int) $id)->filter()->values()->all();
+            $ledgerCorporationId = (int) ($ledgerOwners->firstWhere('owner_type', 'corporation')->eve_id ?? 0);
+            $ledgerOwnerNames = [];
+            foreach ($ledgerOwners as $owner) {
+                $ledgerOwnerNames[$owner->owner_type . ':' . (int) $owner->eve_id] = $owner->display_name;
+            }
+            $pochvenStations = $db->table('staStations as st')
+                ->join('solar_systems as ss', 'ss.system_id', '=', 'st.solarSystemID')
+                ->where('ss.region_id', 10000070)
+                ->pluck('st.stationID')->map(fn ($id) => (int) $id)->flip()->all();
+
+            $ledgerQuery = $db->table('assetmgr_assets')->where(function ($q) use ($ledgerCharacterIds, $ledgerCorporationId) {
+                if (count($ledgerCharacterIds)) {
+                    $q->where(function ($characters) use ($ledgerCharacterIds) {
+                        $characters->where('owner_kind', 'character')->whereIn('owner_id', $ledgerCharacterIds);
+                    });
+                }
+                if ($ledgerCorporationId > 0) {
+                    $method = count($ledgerCharacterIds) ? 'orWhere' : 'where';
+                    $q->{$method}(function ($corporation) use ($ledgerCorporationId) {
+                        $corporation->where('owner_kind', 'corporation')->where('owner_id', $ledgerCorporationId);
+                    });
+                }
+            });
+            $ledgerAssets = $ledgerQuery->get([
+                'owner_kind', 'owner_id', 'item_id', 'parent_item_id', 'type_id',
+                'type_name', 'quantity', 'location_id', 'location_name', 'location_type', 'location_flag',
+            ]);
+            $ledgerByItem = [];
+            foreach ($ledgerAssets as $row) {
+                $ledgerByItem[$row->owner_kind . ':' . $row->owner_id][(string) $row->item_id] = $row;
+            }
+            $buyPriceByType = $db->table('assetmgr_prices')
+                ->where('region_id', 10000002)->where('source', 'esi-orders')
+                ->where('price_basis', 'buy')->whereNotNull('unit_price')
+                ->pluck('unit_price', 'type_id');
+
+            foreach ($ledgerAssets as $asset) {
+                $ownerKey = $asset->owner_kind . ':' . $asset->owner_id;
+                $current = $asset;
+                $root = null;
+                $excludedCorpDivision = false;
+                $visited = [];
+                for ($depth = 0; $depth < 100 && $current; $depth++) {
+                    $itemKey = (string) $current->item_id;
+                    if (isset($visited[$itemKey])) break;
+                    $visited[$itemKey] = true;
+                    if ($asset->owner_kind === 'corporation' && (string) $current->location_flag === 'CorpSAG3') {
+                        $excludedCorpDivision = true;
+                    }
+                    if (strtolower((string) $current->location_type) === 'station') {
+                        $root = $current;
+                        break;
+                    }
+                    $parentId = $current->parent_item_id;
+                    if ($parentId === null || $parentId === '') break;
+                    $current = $ledgerByItem[$ownerKey][(string) $parentId] ?? null;
+                }
+                if (!$root || $excludedCorpDivision || !isset($pochvenStations[(int) $root->location_id])) continue;
+
+                $unitPrice = (int) $asset->type_id === 89219
+                    ? 300000.0
+                    : (isset($buyPriceByType[$asset->type_id]) ? (float) $buyPriceByType[$asset->type_id] : null);
+                $quantity = (int) $asset->quantity;
+                $lineValue = $unitPrice === null ? null : $quantity * $unitPrice;
+                if ($lineValue !== null) {
+                    if ($asset->owner_kind === 'character') $assetLedgerCharacterTotal += $lineValue;
+                    else $assetLedgerCorporationTotal += $lineValue;
+                }
+                $assetLedgerRows->push((object) [
+                    'owner_name' => $ledgerOwnerNames[$ownerKey] ?? ($asset->owner_kind === 'corporation' ? 'Corporation' : 'Character'),
+                    'owner_kind' => $asset->owner_kind,
+                    'item_name' => $asset->type_name,
+                    'type_id' => (int) $asset->type_id,
+                    'quantity' => $quantity,
+                    'location_name' => $root->location_name ?: $asset->location_name ?: 'Pochven station',
+                    'unit_price' => $unitPrice,
+                    'line_value' => $lineValue,
+                ]);
+            }
+            $assetLedgerRows = $assetLedgerRows->sortBy([['owner_name', 'asc'], ['item_name', 'asc']])->values();
+            $assetLedgerTotal = $assetLedgerCharacterTotal + $assetLedgerCorporationTotal;
+        }
         $personalNetValue = $personalPortfolioValue + $personalWalletValue - 90000000;
         $corpWallet = 0;
         if ($has('fin_wallet_snapshots') && $has('fin_owners')) {
@@ -496,7 +587,7 @@ class PotchvenFinancesController extends Controller
         }
 
         return view('web::potchven-finances.index', compact(
-            'owners', 'sites', 'daysElapsed', 'expenses', 'pendingSrp', 'personalNetValue', 'corporationHangarValue', 'assetManagerAvailable',
+            'owners', 'sites', 'daysElapsed', 'expenses', 'pendingSrp', 'personalNetValue', 'corporationHangarValue', 'assetManagerAvailable', 'assetLedgerRows', 'assetLedgerCharacterTotal', 'assetLedgerCorporationTotal', 'assetLedgerTotal',
             'corpWallet', 'srpWallet', 'siteRevenue', 'entries', 'siteEvents', 'monthlyCountdown', 'lastFinanceSync', 'financeSyncErrors', 'periodStart',
             'activeIskHourSession', 'iskHourLedger', 'iskHourWeekdayAverages'
         ));
