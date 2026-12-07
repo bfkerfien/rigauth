@@ -14,7 +14,7 @@ LAYOUT="src/resources/views/layouts/app.blade.php"
 ROUTES="src/Http/routes.php"
 SIDEBAR="src/resources/views/includes/sidebar.blade.php"
 CONTAINER="rigauth-front-1"
-COMPOSE=(sudo docker compose --project-name rigauth -f "$SEAT_DIR/docker-compose.yml" -f "$SEAT_DIR/docker-compose.mariadb.yml" -f "$REPO/deploy/docker-compose.rigauth.yml")
+COMPOSE=(sudo docker compose --project-name rigauth -f "$SEAT_DIR/docker-compose.yml" -f "$SEAT_DIR/docker-compose.mariadb.yml")
 PUBLIC_BANNER="/var/www/seat/public/img/potchven-triglavian-gate-banner.jpg"
 PUBLIC_NAV_ICON="/var/www/seat/public/img/potchven-navbar-icon.svg"
 
@@ -42,7 +42,7 @@ rollback() {
       sudo docker exec "$CONTAINER" rm -f "$PUBLIC_NAV_ICON" >/dev/null 2>&1 || true
     fi
     "${COMPOSE[@]}" exec -T front php artisan migrate --force
-"${COMPOSE[@]}" exec -T front php artisan route:clear >/dev/null 2>&1 || true
+    "${COMPOSE[@]}" exec -T front php artisan route:clear >/dev/null 2>&1 || true
     "${COMPOSE[@]}" exec -T front php artisan view:clear >/dev/null 2>&1 || true
     echo "Backup retained at $BACKUP"
   fi
@@ -122,7 +122,7 @@ marker = "route('seatcore::potchven-finances.index')"
 if marker not in sidebar:
     raise SystemExit("STOP: Potchven Finances sidebar entry is missing; refusing to insert into an unknown custom menu layout.")
 triangle_marker = '<svg class="nav-icon" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false" style="vertical-align:-0.12em"><path d="M12 2.4 21.1 19H2.9L12 2.4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 2.4V12M12 12 5.1 16.2M12 12l6.9 4.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-custom_icon = '<img class="nav-icon" src="{{ asset(\'img/potchven-navbar-icon.svg\') }}" alt="" aria-hidden="true" style="width:1.25em;height:1.25em;object-fit:contain;vertical-align:-0.28em;border-radius:0.22em">'
+custom_icon = '<img class="nav-icon" src="{{ asset(\\'img/potchven-navbar-icon.svg\\') }}" alt="" aria-hidden="true" style="width:1.25em;height:1.25em;object-fit:contain;vertical-align:-0.28em;border-radius:0.22em">'
 lines = sidebar.splitlines(keepends=True)
 changed = False
 for i, line in enumerate(lines):
@@ -166,8 +166,6 @@ PY
 for rel in "${FILES[@]}"; do
   sudo install -D -m 0644 "$REPO/custom/seat-web/$rel" "$WEB/$rel"
 done
-# Keep the package asset and also publish it to Laravel's actual Apache
-# document root. The latter is not a bind mount, so repeat this on every deploy.
 sudo install -D -m 0644 "$REPO/custom/seat-web/$ASSET_REL" "$WEB/$ASSET_REL"
 sudo install -D -m 0644 "$REPO/custom/seat-web/$NAV_ICON_REL" "$WEB/$NAV_ICON_REL"
 sudo docker exec "$CONTAINER" mkdir -p /var/www/seat/public/img
@@ -185,7 +183,6 @@ printf '%s\n' "$ROUTE_OUTPUT" | grep -q 'isk-hour/stop' || { echo "ERROR: ISK pe
 "${COMPOSE[@]}" exec -T front php artisan view:cache
 "${COMPOSE[@]}" restart front
 
-# Install a host systemd timer so SeAT's fin_ tables stay refreshed without manual runs.
 [[ -f "$REPO/deploy/potchven-finances-seat-sync.service" && -f "$REPO/deploy/potchven-finances-seat-sync.timer" ]] || { echo "STOP: finance sync systemd units missing."; exit 1; }
 sudo install -m 0644 "$REPO/deploy/potchven-finances-seat-sync.service" /etc/systemd/system/potchven-finances-seat-sync.service
 sudo install -m 0644 "$REPO/deploy/potchven-finances-seat-sync.timer" /etc/systemd/system/potchven-finances-seat-sync.timer
