@@ -274,6 +274,7 @@
   <nav class="tf-tabs" aria-label="Finance dashboard sections">
     <button type="button" class="tf-tab-button active" data-tf-tab="main">Main</button>
     <button type="button" class="tf-tab-button" data-tf-tab="finances">Finances</button>
+    <button type="button" class="tf-tab-button" data-tf-tab="assets">Assets</button>
     <button type="button" class="tf-tab-button" data-tf-tab="isk-hour">ISK per Hour</button>
   </nav>
   <section class="tf-tab-content active" id="tf-tab-main" aria-label="Main">
@@ -403,6 +404,52 @@
       </div></div>
     </div></div>
   </section>
+  </section>
+  <section class="tf-tab-content" id="tf-tab-assets" aria-label="Assets">
+    <section class="tf-panel">
+      <div class="tf-panel-head"><h3>Pochven Asset Valuation</h3></div>
+      <div class="tf-panel-body">
+        <p class="tf-muted small mb-3">Character assets are limited to Ipowimo, Turaneau's Ghost, and Miela Morgan. Corporation assets include all divisions except Hangar Division 3 (CorpSAG3). Values use Jita buy prices; telemetry type 89219 is fixed at 300,000 ISK per unit.</p>
+        @if(!$assetTabAvailable)
+          <div class="alert alert-warning">Asset Manager tables are not installed. Asset inventory will appear after Asset Manager is installed and synced.</div>
+        @else
+          <div class="row mb-3">
+            @foreach([
+              ['Tracked character assets', $assetTabCharacterTotal],
+              ['Corporation assets (excluding CorpSAG3)', $assetTabCorporationTotal],
+              ['Combined Pochven assets', $assetTabGrandTotal],
+            ] as $assetMetric)
+              <div class="col-lg-4 col-md-6"><div class="tf-metric">
+                <div class="tf-metric-label">{{ $assetMetric[0] }}</div>
+                <div class="tf-metric-value">{{ number_format($assetMetric[1], 0) }} ISK</div>
+              </div></div>
+            @endforeach
+          </div>
+          <details class="tf-panel tf-collapsible" open>
+            <summary class="tf-panel-head"><h3>Character Assets ({{ $assetCharacterInventories->count() }} entries)</h3><i class="fas fa-chevron-down tf-chevron"></i></summary>
+            <div class="table-responsive"><table class="table table-sm table-striped">
+              <thead><tr><th>Character</th><th>System / Location</th><th>Item</th><th class="text-right">Quantity</th><th class="text-right">Jita Buy / Unit</th><th class="text-right">Total Value</th></tr></thead>
+              <tbody>
+                @forelse($assetCharacterInventories->sortBy('owner_name') as $asset)
+                  <tr><td>{{ $asset['owner_name'] }}</td><td>{{ $asset['location_name'] }}</td><td>{{ $asset['type_name'] }}</td><td class="text-right">{{ number_format($asset['quantity']) }}</td><td class="text-right">{{ number_format($asset['unit_price'], 2) }}</td><td class="text-right">{{ number_format($asset['total_value'], 2) }} ISK</td></tr>
+                @empty<tr><td colspan="6" class="text-center tf-muted py-3">No matching character assets found in Pochven.</td></tr>@endforelse
+              </tbody>
+            </table></div>
+          </details>
+          <details class="tf-panel tf-collapsible" open>
+            <summary class="tf-panel-head"><h3>Corporation Assets ({{ $assetCorporationInventory->count() }} entries)</h3><i class="fas fa-chevron-down tf-chevron"></i></summary>
+            <div class="table-responsive"><table class="table table-sm table-striped">
+              <thead><tr><th>Corporation</th><th>System / Location</th><th>Item</th><th class="text-right">Quantity</th><th class="text-right">Jita Buy / Unit</th><th class="text-right">Total Value</th></tr></thead>
+              <tbody>
+                @forelse($assetCorporationInventory->sortBy('location_name') as $asset)
+                  <tr><td>{{ $asset['owner_name'] }}</td><td>{{ $asset['location_name'] }}</td><td>{{ $asset['type_name'] }}</td><td class="text-right">{{ number_format($asset['quantity']) }}</td><td class="text-right">{{ number_format($asset['unit_price'], 2) }}</td><td class="text-right">{{ number_format($asset['total_value'], 2) }} ISK</td></tr>
+                @empty<tr><td colspan="6" class="text-center tf-muted py-3">No matching corporation assets found in Pochven outside CorpSAG3.</td></tr>@endforelse
+              </tbody>
+            </table></div>
+          </details>
+        @endif
+      </div>
+    </section>
   </section>
   <section class="tf-tab-content" id="tf-tab-isk-hour" aria-label="ISK per Hour">
     <section class="tf-panel">
