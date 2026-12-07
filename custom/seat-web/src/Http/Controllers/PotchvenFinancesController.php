@@ -441,6 +441,132 @@ class PotchvenFinancesController extends Controller
                     ->sum('s.balance_isk');
             }
         }
+
+        // Detailed Assets tab: only the three finance characters and the active
+        // finance corporation, restricted to Pochven region inventories.
+        // This is deliberately separate from the legacy dashboard indicators above.
+        $assetTabAvailable = $assetManagerAvailable;
+        $assetCharacterInventories = collect();
+        $assetCorporationInventory = collect();
+        $assetTabCharacterTotal = 0.0;
+        $assetTabCorporationTotal = 0.0;
+        $assetTabGrandTotal = 0.0;
+
+        if ($assetTabAvailable && $has('fin_owners')) {
+            $trackedCharacterNames = ['Ipowimo', "Turaneau's Ghost", 'Miela Morgan'];
+            $trackedCharacterIds = $db->table('fin_owners')
+                ->where('owner_type', 'character')
+                ->where('is_active', 1)
+                ->whereIn('display_name', $trackedCharacterNames)
+                ->pluck('eve_id')
+                ->map(fn ($id) => (int) $id)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+            $assetTabCorporationId = (int) ($db->table('fin_owners')
+                ->where('owner_type', 'corporation')
+                ->where('is_active', 1)
+                ->value('eve_id') ?? 0);
+
+            $jitaBuyPriceByType = $db->table('assetmgr_prices')
+                ->where('region_id', 10000002)
+                ->where('source', 'esi-orders')
+                ->where('price_basis', 'buy')
+                ->whereNotNull('unit_price')
+                ->pluck('unit_price', 'type_id');
+
+            $tabOwnerRows = $db->table('assetmgr_assets')
+                ->where(function ($query) use ($trackedCharacterIds, $assetTabCorporationId) {
+                    if (count($trackedCharacterIds)) {
+                        $query->where(function ($characters) use ($trackedCharacterIds) {
+                            $characters->where('owner_kind', 'character')
+                                ->whereIn('owner_id', $trackedCharacterIds);
+                        });
+                    }
+                    if ($assetTabCorporationId > 0) {
+                        $method = count($trackedCharacterIds) ? 'orWhere' : 'where';
+                        $query->{$method}(function ($corporation) use ($assetTabCorporationId) {
+                            $corporation->where('owner_kind', 'corporation')
+                                ->where('owner_id', $assetTabCorporationId);
+                        });
+                    }
+                })
+                ->get([
+                    'owner_kind', 'owner_id', 'character_name', 'corporation_name',
+                    'item_id', 'parent_item_id', 'type_id', 'type_name', 'quantity',
+                    'location_id', 'location_name', 'location_type', 'location_flag',
+                    'regional_region_id',
+                ]);
+
+            $tabAssetsByItem = [];
+            foreach ($tabOwnerRows as $row) {
+                $tabAssetsByItem[$row->owner_kind . ':' . $row->owner_id][(string) $row->item_id] = $row;
+            }
+
+            foreach ($tabOwnerRows as $row) {
+                $ownerKey = $row->owner_kind . ':' . $row->owner_id;
+                $current = $row;
+                $visited = [];
+                $root = null;
+                $divisionFlags = [];
+                for ($depth = 0; $depth < 100 && $current; $depth++) {
+                    $itemKey = (string) $current->item_id;
+                    if (isset($visited[$itemKey])) {
+                        break;
+                    }
+                    $visited[$itemKey] = true;
+                    if (!empty($current->location_flag)) {
+                        $divisionFlags[] = (string) $current->location_flag;
+                    }
+                    if (in_array(strtolower((string) $current->location_type), ['station', 'structure'], true)
+                        || ($current->parent_item_id === null || $current->parent_item_id === '')) {
+                        $root = $current;
+                        break;
+                    }
+                    $parentId = $current->parent_item_id;
+                    $current = $parentId !== null
+                        ? ($tabAssetsByItem[$ownerKey][(string) $parentId] ?? null)
+                        : null;
+                }
+
+                if (!$root || (int) ($root->regional_region_id ?? $row->regional_region_id ?? 0) !== 10000070) {
+                    continue;
+                }
+                // CorpSAG3 is excluded from corporation assets, including nested contents.
+                if ($row->owner_kind === 'corporation' && in_array('CorpSAG3', $divisionFlags, true)) {
+                    continue;
+                }
+
+                $typeId = (int) $row->type_id;
+                $quantity = (int) $row->quantity;
+                $unitPrice = $typeId === 89219 ? 300000.0 : (float) ($jitaBuyPriceByType[$typeId] ?? 0);
+                if ($unitPrice <= 0 && $typeId !== 89219) {
+                    continue;
+                }
+                $lineValue = $quantity * $unitPrice;
+                $inventoryRow = [
+                    'type_name' => (string) $row->type_name,
+                    'quantity' => $quantity,
+                    'unit_price' => $unitPrice,
+                    'total_value' => $lineValue,
+                    'location_name' => (string) ($root->location_name ?: $row->location_name ?: 'Pochven location'),
+                    'owner_name' => $row->owner_kind === 'character'
+                        ? (string) ($row->character_name ?: 'Tracked character')
+                        : (string) ($row->corporation_name ?: 'Corporation'),
+                ];
+
+                if ($row->owner_kind === 'character') {
+                    $assetTabCharacterTotal += $lineValue;
+                    $assetCharacterInventories->push($inventoryRow);
+                } else {
+                    $assetTabCorporationTotal += $lineValue;
+                    $assetCorporationInventory->push($inventoryRow);
+                }
+            }
+        }
+        $assetTabGrandTotal = $assetTabCharacterTotal + $assetTabCorporationTotal;
+
         $personalNetValue = $personalPortfolioValue + $personalWalletValue - 90000000;
         $corpWallet = 0;
         if ($has('fin_wallet_snapshots') && $has('fin_owners')) {
@@ -515,7 +641,9 @@ class PotchvenFinancesController extends Controller
         return view('web::potchven-finances.index', compact(
             'owners', 'sites', 'daysElapsed', 'expenses', 'pendingSrp', 'personalNetValue', 'corporationHangarValue', 'assetManagerAvailable',
             'corpWallet', 'srpWallet', 'siteRevenue', 'entries', 'siteEvents', 'monthlyCountdown', 'lastFinanceSync', 'financeSyncErrors', 'periodStart',
-            'activeIskHourSession', 'iskHourLedger', 'iskHourWeekdayAverages'
+            'activeIskHourSession', 'iskHourLedger', 'iskHourWeekdayAverages',
+            'assetTabAvailable', 'assetCharacterInventories', 'assetCorporationInventory',
+            'assetTabCharacterTotal', 'assetTabCorporationTotal', 'assetTabGrandTotal'
         ));
     }
 
