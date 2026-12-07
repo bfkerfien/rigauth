@@ -430,7 +430,7 @@ class PotchvenFinancesController extends Controller
         $assetLedgerCharacterTotal = 0.0;
         $assetLedgerCorporationTotal = 0.0;
         $assetLedgerTotal = 0.0;
-        if ($assetManagerAvailable && $has('fin_owners') && $has('staStations') && $has('solar_systems')) {
+        if ($assetManagerAvailable && $has('fin_owners')) {
             $ledgerOwners = $db->table('fin_owners')->where('is_active', 1)->get();
             $ledgerCharacterIds = $ledgerOwners->where('owner_type', 'character')->pluck('eve_id')->map(fn ($id) => (int) $id)->filter()->values()->all();
             $ledgerCorporationId = (int) ($ledgerOwners->firstWhere('owner_type', 'corporation')->eve_id ?? 0);
@@ -438,11 +438,6 @@ class PotchvenFinancesController extends Controller
             foreach ($ledgerOwners as $owner) {
                 $ledgerOwnerNames[$owner->owner_type . ':' . (int) $owner->eve_id] = $owner->display_name;
             }
-            $pochvenStations = $db->table('staStations as st')
-                ->join('solar_systems as ss', 'ss.system_id', '=', 'st.solarSystemID')
-                ->where('ss.region_id', 10000070)
-                ->pluck('st.stationID')->map(fn ($id) => (int) $id)->flip()->all();
-
             $ledgerQuery = $db->table('assetmgr_assets')->where(function ($q) use ($ledgerCharacterIds, $ledgerCorporationId) {
                 if (count($ledgerCharacterIds)) {
                     $q->where(function ($characters) use ($ledgerCharacterIds) {
@@ -458,7 +453,7 @@ class PotchvenFinancesController extends Controller
             });
             $ledgerAssets = $ledgerQuery->get([
                 'owner_kind', 'owner_id', 'item_id', 'parent_item_id', 'type_id',
-                'type_name', 'quantity', 'location_id', 'location_name', 'location_type', 'location_flag',
+                'type_name', 'quantity', 'location_id', 'location_name', 'location_type', 'location_flag', 'regional_region_id',
             ]);
             $ledgerByItem = [];
             foreach ($ledgerAssets as $row) {
@@ -482,7 +477,7 @@ class PotchvenFinancesController extends Controller
                     if ($asset->owner_kind === 'corporation' && (string) $current->location_flag === 'CorpSAG3') {
                         $excludedCorpDivision = true;
                     }
-                    if (strtolower((string) $current->location_type) === 'station') {
+                    if (in_array(strtolower((string) $current->location_type), ['station', 'structure'], true)) {
                         $root = $current;
                         break;
                     }
@@ -490,7 +485,7 @@ class PotchvenFinancesController extends Controller
                     if ($parentId === null || $parentId === '') break;
                     $current = $ledgerByItem[$ownerKey][(string) $parentId] ?? null;
                 }
-                if (!$root || $excludedCorpDivision || !isset($pochvenStations[(int) $root->location_id])) continue;
+                if (!$root || $excludedCorpDivision || (int) ($root->regional_region_id ?? 0) !== 10000070) continue;
 
                 $unitPrice = (int) $asset->type_id === 89219
                     ? 300000.0
