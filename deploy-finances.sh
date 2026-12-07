@@ -122,7 +122,7 @@ marker = "route('seatcore::potchven-finances.index')"
 if marker not in sidebar:
     raise SystemExit("STOP: Potchven Finances sidebar entry is missing; refusing to insert into an unknown custom menu layout.")
 triangle_marker = '<svg class="nav-icon" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false" style="vertical-align:-0.12em"><path d="M12 2.4 21.1 19H2.9L12 2.4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 2.4V12M12 12 5.1 16.2M12 12l6.9 4.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-custom_icon = '<img class="nav-icon" src="{{ asset(\\'img/potchven-navbar-icon.svg\\') }}" alt="" aria-hidden="true" style="width:1.25em;height:1.25em;object-fit:contain;vertical-align:-0.28em;border-radius:0.22em">'
+custom_icon = """<img class="nav-icon" src="{{ asset('img/potchven-navbar-icon.svg') }}" alt="" aria-hidden="true" style="width:1.25em;height:1.25em;object-fit:contain;vertical-align:-0.28em;border-radius:0.22em">"""
 lines = sidebar.splitlines(keepends=True)
 changed = False
 for i, line in enumerate(lines):
