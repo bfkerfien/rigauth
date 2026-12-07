@@ -13,7 +13,8 @@ NAV_ICON_REL="public/img/potchven-navbar-icon.svg"
 LAYOUT="src/resources/views/layouts/app.blade.php"
 ROUTES="src/Http/routes.php"
 SIDEBAR="src/resources/views/includes/sidebar.blade.php"
-CONTAINER="seat-docker-front-1"
+CONTAINER="rigauth-front-1"
+COMPOSE=(sudo docker compose --project-name rigauth -f "$SEAT_DIR/docker-compose.yml" -f "$SEAT_DIR/docker-compose.mariadb.yml" -f "$REPO/deploy/docker-compose.rigauth.yml")
 PUBLIC_BANNER="/var/www/seat/public/img/potchven-triglavian-gate-banner.jpg"
 PUBLIC_NAV_ICON="/var/www/seat/public/img/potchven-navbar-icon.svg"
 
@@ -40,9 +41,9 @@ rollback() {
     elif sudo test -f "$BACKUP/laravel-public-navbar-icon.__MISSING"; then
       sudo docker exec "$CONTAINER" rm -f "$PUBLIC_NAV_ICON" >/dev/null 2>&1 || true
     fi
-    sudo docker compose -f "$SEAT_DIR/docker-compose.yml" exec -T front php artisan migrate --force
-sudo docker compose -f "$SEAT_DIR/docker-compose.yml" exec -T front php artisan route:clear >/dev/null 2>&1 || true
-    sudo docker compose -f "$SEAT_DIR/docker-compose.yml" exec -T front php artisan view:clear >/dev/null 2>&1 || true
+    "${COMPOSE[@]}" exec -T front php artisan migrate --force
+"${COMPOSE[@]}" exec -T front php artisan route:clear >/dev/null 2>&1 || true
+    "${COMPOSE[@]}" exec -T front php artisan view:clear >/dev/null 2>&1 || true
     echo "Backup retained at $BACKUP"
   fi
   exit "$rc"
@@ -60,7 +61,7 @@ for rel in "${FILES[@]}" "$ASSET_REL" "$NAV_ICON_REL"; do
   [[ -f "$REPO/custom/seat-web/$rel" ]] || { echo "STOP: required source file missing: $REPO/custom/seat-web/$rel"; exit 1; }
 done
 [[ -d "$WEB" && -f "$WEB/$ROUTES" && -f "$WEB/$SIDEBAR" && -f "$WEB/$LAYOUT" ]] || { echo "STOP: expected SeAT source files missing."; exit 1; }
-sudo docker compose -f "$SEAT_DIR/docker-compose.yml" ps --status running --services | grep -qx front || { echo "STOP: SeAT front service is not running."; exit 1; }
+"${COMPOSE[@]}" ps --status running --services | grep -qx front || { echo "STOP: SeAT front service is not running."; exit 1; }
 
 MOUNTS="$(sudo docker inspect --format '{{range .Mounts}}{{println .Source "|" .Destination}}{{end}}' "$CONTAINER")"
 if ! printf '%s\n' "$MOUNTS" | awk -F '|' -v web="$WEB" '{ src=$1; gsub(/^[ \t]+|[ \t]+$/, "", src); if (src != "" && index(web, src) == 1) found=1 } END { exit(found ? 0 : 1) }'; then
@@ -174,15 +175,15 @@ sudo docker cp "$REPO/custom/seat-web/$ASSET_REL" "$CONTAINER:$PUBLIC_BANNER"
 sudo docker cp "$REPO/custom/seat-web/$NAV_ICON_REL" "$CONTAINER:$PUBLIC_NAV_ICON"
 echo "Installed finance banner and custom Potchven navbar icon."
 
-sudo docker compose -f "$SEAT_DIR/docker-compose.yml" exec -T front php artisan route:clear
-sudo docker compose -f "$SEAT_DIR/docker-compose.yml" exec -T front php artisan view:clear
-ROUTE_OUTPUT="$(sudo docker compose -f "$SEAT_DIR/docker-compose.yml" exec -T front php artisan route:list --path=potchven-finances)"
+"${COMPOSE[@]}" exec -T front php artisan route:clear
+"${COMPOSE[@]}" exec -T front php artisan view:clear
+ROUTE_OUTPUT="$("${COMPOSE[@]}" exec -T front php artisan route:list --path=potchven-finances)"
 printf '%s\n' "$ROUTE_OUTPUT"
 printf '%s\n' "$ROUTE_OUTPUT" | grep -q 'potchven-finances' || { echo "ERROR: finance routes not registered."; exit 1; }
 printf '%s\n' "$ROUTE_OUTPUT" | grep -q 'isk-hour/start' || { echo "ERROR: ISK per Hour start route not registered."; exit 1; }
 printf '%s\n' "$ROUTE_OUTPUT" | grep -q 'isk-hour/stop' || { echo "ERROR: ISK per Hour stop route not registered."; exit 1; }
-sudo docker compose -f "$SEAT_DIR/docker-compose.yml" exec -T front php artisan view:cache
-sudo docker compose -f "$SEAT_DIR/docker-compose.yml" restart front
+"${COMPOSE[@]}" exec -T front php artisan view:cache
+"${COMPOSE[@]}" restart front
 
 # Install a host systemd timer so SeAT's fin_ tables stay refreshed without manual runs.
 [[ -f "$REPO/deploy/potchven-finances-seat-sync.service" && -f "$REPO/deploy/potchven-finances-seat-sync.timer" ]] || { echo "STOP: finance sync systemd units missing."; exit 1; }
