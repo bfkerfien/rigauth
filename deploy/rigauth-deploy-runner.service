@@ -11,9 +11,6 @@ ExecStart=/usr/bin/python3 /opt/rigauth/deploy/rigauth-deploy-runner.py
 Restart=on-failure
 RestartSec=3
 PrivateTmp=true
-ProtectSystem=strict
-ReadWritePaths=/var/lib/rigauth-deployer /var/log/rigauth-deploy /opt/rigauth /opt/seat-docker /root /run/docker.sock
-ProtectHome=read-only
 
 [Install]
 WantedBy=multi-user.target
