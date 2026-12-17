@@ -6,7 +6,6 @@ SEAT_DIR="/opt/seat-docker"
 FRONT_CONTAINER="${SEAT_FRONT_CONTAINER:-seat-docker-front-1}"
 SERVICE_FILE="/etc/systemd/system/rigauth-deploy-runner.service"
 ENV_FILE="/etc/rigauth-deployer.env"
-APP_ENV_KEY="RIGAUTH_DEPLOY_SECRET"
 
 [[ $EUID -eq 0 ]] || { echo "Run this installer with sudo."; exit 1; }
 [[ -d "$REPO/.git" ]] || { echo "Missing Git checkout at $REPO."; exit 1; }
