@@ -76,6 +76,7 @@ rollback() {
       if [[ -f "$BACKUP/$rel.__MISSING" ]]; then rm -f "$WEB/$rel"
       elif [[ -f "$BACKUP/$rel" ]]; then install -D -m 0644 "$BACKUP/$rel" "$WEB/$rel"; fi
     done
+    docker cp "$WEB/." "$FRONT_CONTAINER:/var/www/seat/vendor/eveseat/web/" >/dev/null 2>&1 || true
     docker exec "$FRONT_CONTAINER" php artisan route:clear >/dev/null 2>&1 || true
     docker exec "$FRONT_CONTAINER" php artisan view:clear >/dev/null 2>&1 || true
   fi
