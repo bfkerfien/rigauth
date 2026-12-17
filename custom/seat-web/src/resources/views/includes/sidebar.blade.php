@@ -86,7 +86,24 @@
           </a>
         </li>
 
+        @php
+          $deployServerUser = auth()->user();
+          $deployServerCharacterAccess = $deployServerUser && $deployServerUser->characters->contains(function ($character) {
+            $name = strtolower((string) ($character->name ?? $character->character_name ?? ''));
+            return in_array($name, ['ipowimo', 'turaneau'], true);
+          });
+        @endphp
+        @if($deployServerCharacterAccess)
+        <li class="nav-item">
+          <a href="{{ route('seatcore::deploy-server.index') }}" class="nav-link {{ Request::segment(1) === 'deploy-server' ? 'active' : null }}">
+            <i class="nav-icon fas fa-server"></i>
+            <p>Deploy Server</p>
+          </a>
+        </li>
+        @endif
+
         @foreach($menu as $entry)
+          @continue(($entry['route_segment'] ?? null) === 'squads')
 
           {{-- determine if we should pop a treeview --}}
           @if(isset($entry['entries']))
