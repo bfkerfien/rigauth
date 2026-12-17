@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+REPO="/opt/rigauth"
+SEAT_DIR="/opt/seat-docker"
+WEB="$SEAT_DIR/packages/eveseat/web"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+BACKUP="/root/rigauth-deploy-button-backup-$STAMP"
+FRONT_CONTAINER="${SEAT_FRONT_CONTAINER:-seat-docker-front-1}"
+FILES=(
+  "src/Http/routes.php"
+  "src/Http/Controllers/DeployServerController.php"
+  "src/Http/Routes/DeployServer.php"
+  "src/resources/views/includes/sidebar.blade.php"
+  "src/resources/views/deploy-server/index.blade.php"
+)
+
+[[ $EUID -eq 0 ]] || { echo "Run with sudo: sudo bash $REPO/deploy/deploy-server-button.sh"; exit 1; }
+cd "$REPO"
+[[ -d .git ]] || { echo "Missing Git checkout at $REPO."; exit 1; }
+[[ -d "$WEB" ]] || { echo "Missing SeAT web source at $WEB."; exit 1; }
+docker inspect "$FRONT_CONTAINER" >/dev/null 2>&1 || { echo "SeAT front container is unavailable."; exit 1; }
+docker exec "$FRONT_CONTAINER" php artisan --version >/dev/null || { echo "SeAT front is not responding to Artisan."; exit 1; }
+
+for rel in "${FILES[@]}"; do
+  [[ -f "$REPO/custom/seat-web/$rel" ]] || { echo "Missing repository source: custom/seat-web/$rel"; exit 1; }
+done
+
+mkdir -p "$BACKUP"
+for rel in "${FILES[@]}"; do
+  mkdir -p "$BACKUP/$(dirname "$rel")"
+  if [[ -f "$WEB/$rel" ]]; then cp -a "$WEB/$rel" "$BACKUP/$rel"; else touch "$BACKUP/$rel.__MISSING"; fi
+done
+
+rollback() {
+  rc=$?
+  if [[ $rc -ne 0 ]]; then
+    echo "Deployment setup failed; restoring SeAT files from $BACKUP"
+    for rel in "${FILES[@]}"; do
+      if [[ -f "$BACKUP/$rel.__MISSING" ]]; then rm -f "$WEB/$rel"
+      elif [[ -f "$BACKUP/$rel" ]]; then install -D -m 0644 "$BACKUP/$rel" "$WEB/$rel"; fi
+    done
+    docker exec "$FRONT_CONTAINER" php artisan route:clear >/dev/null 2>&1 || true
+    docker exec "$FRONT_CONTAINER" php artisan view:clear >/dev/null 2>&1 || true
+  fi
+  exit "$rc"
+}
+trap rollback EXIT
+
+for rel in "${FILES[@]}"; do
+  install -D -m 0644 "$REPO/custom/seat-web/$rel" "$WEB/$rel"
+done
+
+docker exec "$FRONT_CONTAINER" php artisan route:clear
+docker exec "$FRONT_CONTAINER" php artisan view:clear
+docker exec "$FRONT_CONTAINER" php artisan view:cache
+ROUTES="$(docker exec "$FRONT_CONTAINER" php artisan route:list --path=deploy-server)"
+printf '%s\\n' "$ROUTES"
+printf '%s\\n' "$ROUTES" | grep -q 'deploy-server' || { echo "Deploy Server routes were not registered."; exit 1; }
+if docker exec "$FRONT_CONTAINER" php artisan route:list --path=squads | grep -q 'squads'; then
+  echo "Squads routes are still registered; refusing to finish."
+  exit 1
+fi
+
+bash "$REPO/deploy/install-deploy-runner.sh"
+
+echo "Deploy Server controls installed. Squads navigation and routes are disabled."
+echo "Backup retained at $BACKUP"
+SUCCESS=1
+trap - EXIT
