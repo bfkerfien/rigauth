@@ -87,6 +87,11 @@ for rel in "${FILES[@]}"; do
   install -D -m 0644 "$REPO/custom/seat-web/$rel" "$WEB/$rel"
 done
 
+# SeAT loads eveseat/web from Composer vendor, not the packages overlay mount.
+# Copy the complete overlay into the live package so Laravel sees the routes,
+# controllers and views from the same source tree.
+docker cp "$WEB/." "$FRONT_CONTAINER:/var/www/seat/vendor/eveseat/web/"
+
 docker exec "$FRONT_CONTAINER" php artisan route:clear
 docker exec "$FRONT_CONTAINER" php artisan view:clear
 docker exec "$FRONT_CONTAINER" php artisan view:cache
