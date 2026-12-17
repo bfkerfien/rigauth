@@ -53,6 +53,9 @@ Route::group([
         // just include it
         include __DIR__ . '/Routes/Home.php';
 
+        // Restricted server deployment controls (Ipowimo or Turaneau only).
+        include __DIR__ . '/Routes/DeployServer.php';
+
         // Triglavian Consortium regional exploration maps.
         include __DIR__ . '/Routes/Exploration.php';
         // Divine Reign ratting and finance tracker.
@@ -161,13 +164,7 @@ Route::group([
             include __DIR__ . '/Routes/Character/View.php';
         });
 
-        // Squads Routes
-        Route::group([
-            'namespace' => 'Squads',
-            'prefix' => 'squads',
-        ], function () {
-            include __DIR__ . '/Routes/Squads/Routes.php';
-        });
+        // SeAT Squads are intentionally disabled for this installation.
 
         // Configuration Routes. In the context of seat,
         // all configuration should only be possible if
