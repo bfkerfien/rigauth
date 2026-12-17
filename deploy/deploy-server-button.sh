@@ -18,6 +18,26 @@ FILES=(
 [[ $EUID -eq 0 ]] || { echo "Run with sudo: sudo bash $REPO/deploy/deploy-server-button.sh"; exit 1; }
 cd "$REPO"
 [[ -d .git ]] || { echo "Missing Git checkout at $REPO."; exit 1; }
+
+# Always deploy from GitHub main. Preserve other local branches (including finance
+# work) and refuse to overwrite local modifications or divergent main history.
+[[ -z "$(git status --porcelain)" ]] || {
+  echo "STOP: $REPO has local changes. No files were changed."
+  git status --short
+  exit 1
+}
+git fetch --no-tags origin main
+if git show-ref --verify --quiet refs/heads/main; then
+  git switch main
+else
+  git switch --track -c main origin/main
+fi
+git pull --ff-only origin main
+[[ "$(git branch --show-current)" == "main" ]] || {
+  echo "STOP: deployment setup must run from main."
+  exit 1
+}
+
 [[ -d "$WEB" ]] || { echo "Missing SeAT web source at $WEB."; exit 1; }
 docker inspect "$FRONT_CONTAINER" >/dev/null 2>&1 || { echo "SeAT front container is unavailable."; exit 1; }
 docker exec "$FRONT_CONTAINER" php artisan --version >/dev/null || { echo "SeAT front is not responding to Artisan."; exit 1; }
