@@ -26,7 +26,7 @@ cd "$REPO"
   git status --short
   exit 1
 }
-git fetch --no-tags origin main
+git fetch --no-tags origin main:refs/remotes/origin/main
 if git show-ref --verify --quiet refs/heads/main; then
   git switch main
 else
