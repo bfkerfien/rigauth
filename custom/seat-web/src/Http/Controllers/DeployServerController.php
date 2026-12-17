@@ -42,7 +42,7 @@ class DeployServerController extends Controller
         }
 
         $timestamp = (string) time();
-        $signature = hash_hmac('sha256', $timestamp . "\\n" . $method . "\\n" . $path . "\\n" . $script, $secret);
+        $signature = hash_hmac('sha256', $timestamp . "\n" . $method . "\n" . $path . "\n" . $script, $secret);
 
         $request = Http::timeout(8)->withHeaders([
             'X-Rigauth-Timestamp' => $timestamp,
