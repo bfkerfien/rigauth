@@ -3,14 +3,22 @@ set -Eeuo pipefail
 
 REPO="/opt/rigauth"
 SEAT_DIR="/opt/seat-docker"
-FRONT_CONTAINER="${SEAT_FRONT_CONTAINER:-seat-docker-front-1}"
+FRONT_CONTAINER="${SEAT_FRONT_CONTAINER:-}"
 SERVICE_FILE="/etc/systemd/system/rigauth-deploy-runner.service"
 ENV_FILE="/etc/rigauth-deployer.env"
 
 [[ $EUID -eq 0 ]] || { echo "Run this installer with sudo."; exit 1; }
 [[ -d "$REPO/.git" ]] || { echo "Missing Git checkout at $REPO."; exit 1; }
 [[ -f "$REPO/deploy/rigauth-deploy-runner.py" ]] || { echo "Missing deployment runner source."; exit 1; }
-docker inspect "$FRONT_CONTAINER" >/dev/null 2>&1 || { echo "Cannot find SeAT front container: $FRONT_CONTAINER"; exit 1; }
+if [[ -z "$FRONT_CONTAINER" ]]; then
+  FRONT_CONTAINER="$(docker compose -f "$SEAT_DIR/docker-compose.yml" ps -q --status running front 2>/dev/null | head -n1)"
+fi
+[[ -n "$FRONT_CONTAINER" ]] || {
+  echo "SeAT front service is not running in $SEAT_DIR/docker-compose.yml."
+  echo "Start the existing SeAT front service, then rerun the installer."
+  exit 1
+}
+docker inspect "$FRONT_CONTAINER" >/dev/null 2>&1 || { echo "Could not inspect SeAT front container ID: $FRONT_CONTAINER"; exit 1; }
 
 GATEWAY="$(docker inspect "$FRONT_CONTAINER" | python3 -c 'import json,sys; d=json.load(sys.stdin)[0]; n=d.get("NetworkSettings",{}).get("Networks",{}); print(next((v.get("Gateway","") for v in n.values() if v.get("Gateway")), ""))')"
 [[ -n "$GATEWAY" ]] || { echo "Could not determine the SeAT container network gateway."; exit 1; }
