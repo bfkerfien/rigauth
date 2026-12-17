@@ -55,8 +55,8 @@ docker exec "$FRONT_CONTAINER" php artisan route:clear
 docker exec "$FRONT_CONTAINER" php artisan view:clear
 docker exec "$FRONT_CONTAINER" php artisan view:cache
 ROUTES="$(docker exec "$FRONT_CONTAINER" php artisan route:list --path=deploy-server)"
-printf '%s\\n' "$ROUTES"
-printf '%s\\n' "$ROUTES" | grep -q 'deploy-server' || { echo "Deploy Server routes were not registered."; exit 1; }
+printf '%s\n' "$ROUTES"
+printf '%s\n' "$ROUTES" | grep -q 'deploy-server' || { echo "Deploy Server routes were not registered."; exit 1; }
 if docker exec "$FRONT_CONTAINER" php artisan route:list --path=squads | grep -q 'squads'; then
   echo "Squads routes are still registered; refusing to finish."
   exit 1
