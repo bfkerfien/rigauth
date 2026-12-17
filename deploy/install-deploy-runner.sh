@@ -42,7 +42,7 @@ install -m 0755 "$REPO/deploy/rigauth-deploy-runner.py" /opt/rigauth/deploy/riga
 install -m 0644 "$REPO/deploy/rigauth-deploy-runner.service" "$SERVICE_FILE"
 
 # Configure the Laravel container's application environment without exposing the key in command output.
-docker exec "$FRONT_CONTAINER" sh -lc "grep -v '^RIGAUTH_DEPLOY_API_URL=' '$APP_DIR/.env' | grep -v '^RIGAUTH_DEPLOY_SECRET=' > '$APP_DIR/.env.rigauth.tmp' && printf '\\nRIGAUTH_DEPLOY_API_URL=http://$GATEWAY:8765\\nRIGAUTH_DEPLOY_SECRET=$SECRET\\n' >> '$APP_DIR/.env.rigauth.tmp' && mv '$APP_DIR/.env.rigauth.tmp' '$APP_DIR/.env'"
+docker exec "$FRONT_CONTAINER" sh -lc "grep -v '^RIGAUTH_DEPLOY_API_URL=' '$APP_DIR/.env' | grep -v '^RIGAUTH_DEPLOY_SECRET=' > '$APP_DIR/.env.rigauth.tmp' && printf '\nRIGAUTH_DEPLOY_API_URL=http://$GATEWAY:8765\nRIGAUTH_DEPLOY_SECRET=$SECRET\n' >> '$APP_DIR/.env.rigauth.tmp' && mv '$APP_DIR/.env.rigauth.tmp' '$APP_DIR/.env'"
 systemctl daemon-reload
 systemctl enable --now rigauth-deploy-runner.service
 systemctl restart rigauth-deploy-runner.service
