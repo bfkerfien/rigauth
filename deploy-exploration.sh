@@ -55,6 +55,10 @@ trap rollback EXIT
 
 cd "$REPO"
 [[ -d .git ]] || { echo "STOP: $REPO is not a Git checkout."; exit 1; }
+[[ -z "$(git status --porcelain)" ]] || { echo "STOP: rigauth has local changes; commit or stash them first."; git status --short; exit 1; }
+git fetch origin
+[[ "$(git branch --show-current)" == "main" ]] || git switch main
+git pull --ff-only origin main
 [[ -d "$WEB" && -f "$WEB/src/Http/routes.php" && -f "$WEB/src/resources/views/includes/sidebar.blade.php" ]] || {
   echo "STOP: Exploration patch or expected SeAT source files are missing."
   exit 1
