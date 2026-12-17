@@ -81,6 +81,16 @@ compose config --quiet
 compose pull
 compose up -d
 
+# The SeAT image loads eveseat/web from /var/www/seat/vendor/eveseat/web.
+# packages/eveseat/web is the persistent custom overlay, so copy its contents
+# into each running SeAT container after startup (without deleting upstream files).
+for container in rigauth-front-1 rigauth-worker-1 rigauth-scheduler-1; do
+  docker inspect "$container" >/dev/null 2>&1 || {
+    echo "STOP: expected SeAT container $container was not created."; exit 1;
+  }
+  docker cp "$SEAT_DIR/packages/eveseat/web/." "$container:/var/www/seat/vendor/eveseat/web/"
+done
+
 echo "Removing the unsupported EVE SSO scope from SeAT profiles."
 attempt=0
 fixed=0
