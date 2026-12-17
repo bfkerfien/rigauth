@@ -6,7 +6,7 @@ SEAT_DIR="/opt/seat-docker"
 WEB="$SEAT_DIR/packages/eveseat/web"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP="/root/rigauth-deploy-button-backup-$STAMP"
-FRONT_CONTAINER="${SEAT_FRONT_CONTAINER:-seat-docker-front-1}"
+FRONT_CONTAINER="${SEAT_FRONT_CONTAINER:-}"
 FILES=(
   "src/Http/routes.php"
   "src/Http/Controllers/DeployServerController.php"
@@ -39,7 +39,15 @@ git pull --ff-only origin main
 }
 
 [[ -d "$WEB" ]] || { echo "Missing SeAT web source at $WEB."; exit 1; }
-docker inspect "$FRONT_CONTAINER" >/dev/null 2>&1 || { echo "SeAT front container is unavailable."; exit 1; }
+if [[ -z "$FRONT_CONTAINER" ]]; then
+  FRONT_CONTAINER="$(docker compose -f "$SEAT_DIR/docker-compose.yml" ps -q --status running front 2>/dev/null | head -n1)"
+fi
+[[ -n "$FRONT_CONTAINER" ]] || {
+  echo "SeAT front service is not running in $SEAT_DIR/docker-compose.yml."
+  echo "Start the existing SeAT front service, then rerun this setup."
+  exit 1
+}
+docker inspect "$FRONT_CONTAINER" >/dev/null 2>&1 || { echo "Could not inspect SeAT front container ID: $FRONT_CONTAINER"; exit 1; }
 docker exec "$FRONT_CONTAINER" php artisan --version >/dev/null || { echo "SeAT front is not responding to Artisan."; exit 1; }
 
 for rel in "${FILES[@]}"; do
