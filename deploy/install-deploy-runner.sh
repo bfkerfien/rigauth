@@ -37,7 +37,6 @@ RIGAUTH_REPO=$REPO
 EOF
 chmod 0600 "$ENV_FILE"
 
-install -m 0755 "$REPO/deploy/rigauth-deploy-runner.py" /opt/rigauth/deploy/rigauth-deploy-runner.py
 install -m 0644 "$REPO/deploy/rigauth-deploy-runner.service" "$SERVICE_FILE"
 
 # Configure the Laravel container's application environment without exposing the key in command output.
