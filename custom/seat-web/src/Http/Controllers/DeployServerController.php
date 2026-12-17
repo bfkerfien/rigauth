@@ -1,12 +1,12 @@
 <?php
 
-namespace Seat\\Web\\Http\\Controllers;
+namespace Seat\Web\Http\Controllers;
 
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\RedirectResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\Http;
-use Illuminate\\View\\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\View\View;
 
 class DeployServerController extends Controller
 {
@@ -74,7 +74,7 @@ class DeployServerController extends Controller
 
             return redirect()->route('seatcore::deploy-server.index')
                 ->withErrors(['deploy' => $response->json('message', 'The host deployment runner rejected the request.')]);
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             report($exception);
             return redirect()->route('seatcore::deploy-server.index')
                 ->withErrors(['deploy' => 'Could not contact the host deployment runner: ' . $exception->getMessage()]);
@@ -90,7 +90,7 @@ class DeployServerController extends Controller
             $path = '/status?script=' . rawurlencode($script);
             $response = $this->signedRequest('GET', $path, $script);
             return response()->json($response->json() ?? ['state' => 'unavailable'], $response->status());
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             report($exception);
             return response()->json(['state' => 'unavailable', 'message' => 'Host deployment runner is unreachable.'], 503);
         }
