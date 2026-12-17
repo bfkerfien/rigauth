@@ -1,6 +1,6 @@
 <?php
 
-use Illuminate\\Support\\Facades\\Route;
+use Illuminate\Support\Facades\Route;
 
 Route::group(['prefix' => 'deploy-server'], function () {
     Route::get('/', 'DeployServerController@index')->name('seatcore::deploy-server.index');
