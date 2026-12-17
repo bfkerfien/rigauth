@@ -40,15 +40,23 @@ git pull --ff-only origin main
 
 [[ -d "$WEB" ]] || { echo "Missing SeAT web source at $WEB."; exit 1; }
 if [[ -z "$FRONT_CONTAINER" ]]; then
-  FRONT_CONTAINER="$(docker compose -f "$SEAT_DIR/docker-compose.yml" ps -q --status running front 2>/dev/null | head -n1)"
+  # Do not assume a Compose project name, compose file, or service name.
+  # Find the running container that actually hosts the SeAT Laravel app.
+  while IFS= read -r candidate; do
+    [[ -n "$candidate" ]] || continue
+    if docker exec "$candidate" sh -lc 'test -f artisan && php artisan --version >/dev/null 2>&1' >/dev/null 2>&1; then
+      FRONT_CONTAINER="$candidate"
+      break
+    fi
+  done < <(docker ps -q)
 fi
 [[ -n "$FRONT_CONTAINER" ]] || {
-  echo "SeAT front service is not running in $SEAT_DIR/docker-compose.yml."
-  echo "Start the existing SeAT front service, then rerun this setup."
+  echo "Could not identify a running SeAT Laravel container."
+  echo "No container was changed. Set SEAT_FRONT_CONTAINER to the correct running container ID/name and rerun."
   exit 1
 }
-docker inspect "$FRONT_CONTAINER" >/dev/null 2>&1 || { echo "Could not inspect SeAT front container ID: $FRONT_CONTAINER"; exit 1; }
-docker exec "$FRONT_CONTAINER" php artisan --version >/dev/null || { echo "SeAT front is not responding to Artisan."; exit 1; }
+docker inspect "$FRONT_CONTAINER" >/dev/null 2>&1 || { echo "Could not inspect SeAT front container: $FRONT_CONTAINER"; exit 1; }
+docker exec "$FRONT_CONTAINER" sh -lc 'test -f artisan && php artisan --version' >/dev/null || { echo "Selected container is not a working SeAT Laravel container: $FRONT_CONTAINER"; exit 1; }
 
 for rel in "${FILES[@]}"; do
   [[ -f "$REPO/custom/seat-web/$rel" ]] || { echo "Missing repository source: custom/seat-web/$rel"; exit 1; }
