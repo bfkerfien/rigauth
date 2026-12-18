@@ -145,14 +145,17 @@ docker exec "$FRONT_CONTAINER" php artisan config:clear
 docker exec "$FRONT_CONTAINER" php artisan route:clear
 docker exec "$FRONT_CONTAINER" php artisan view:clear
 
-# Explicitly run and verify each tracked custom migration directory separately.
-# Laravel's --path option is a single path per invocation; passing multiple
-# --path values can cause one directory to be silently omitted.
-for migration_dir in "$WEB_MIGRATIONS" "$ASSETMGR_MIGRATIONS"; do
-  [[ -d "$migration_dir" ]] || continue
-  docker exec "$FRONT_CONTAINER" php artisan migrate --path="$migration_dir" --force
+# Resolve the two custom migration directories inside the running Laravel container.
+# Artisan's --path option is relative to base_path() unless --realpath is supplied.
+WEB_MIGRATIONS="$ACTIVE_WEB_ROOT/src/database/migrations"
+ASSETMGR_MIGRATIONS="$ACTIVE_PACKAGES_ROOT/assetmgr/database/migrations"
 
-  MIGRATION_STATUS="$(docker exec "$FRONT_CONTAINER" php artisan migrate:status --path="$migration_dir" 2>&1)" || {
+# Explicitly run and verify each tracked custom migration directory separately.
+for migration_dir in "$WEB_MIGRATIONS" "$ASSETMGR_MIGRATIONS"; do
+  [[ -d "$migration_dir" ]] || stop "Expected migration directory is missing: $migration_dir"
+  docker exec "$FRONT_CONTAINER" php artisan migrate --realpath --path="$migration_dir" --force
+
+  MIGRATION_STATUS="$(docker exec "$FRONT_CONTAINER" php artisan migrate:status --realpath --path="$migration_dir" 2>&1)" || {
     echo "$MIGRATION_STATUS"
     stop "Could not verify migration status for $migration_dir."
   }
