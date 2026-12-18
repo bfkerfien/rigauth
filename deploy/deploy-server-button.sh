@@ -53,11 +53,24 @@ docker exec "$FRONT_CONTAINER" sh -lc 'test -f artisan && php artisan --version'
 # at runtime instead of assuming either location.
 PROVIDER_FILE="$(docker exec "$FRONT_CONTAINER" php artisan tinker --execute='echo (new ReflectionClass(\Seat\Web\WebServiceProvider::class))->getFileName();' | tail -n 1 | tr -d '\r')"
 [[ -n "$PROVIDER_FILE" ]] || { echo "Could not resolve the active SeAT WebServiceProvider path."; exit 1; }
-ACTIVE_WEB_ROOT="$(dirname "$(dirname "$PROVIDER_FILE")")"
-[[ -f "$ACTIVE_WEB_ROOT/src/Http/routes.php" ]] || {
-  echo "Resolved SeAT package path does not contain src/Http/routes.php: $ACTIVE_WEB_ROOT"
+
+# Provider classes are not guaranteed to sit at a fixed depth beneath the
+# package root. Walk upward until the package's route entrypoint is found.
+ACTIVE_WEB_ROOT=""
+SEARCH_DIR="$(dirname "$PROVIDER_FILE")"
+while [[ "$SEARCH_DIR" != "/" ]]; do
+  if [[ -f "$SEARCH_DIR/src/Http/routes.php" ]]; then
+    ACTIVE_WEB_ROOT="$SEARCH_DIR"
+    break
+  fi
+  SEARCH_DIR="$(dirname "$SEARCH_DIR")"
+done
+[[ -n "$ACTIVE_WEB_ROOT" ]] || {
+  echo "Could not find src/Http/routes.php above active provider: $PROVIDER_FILE"
+  echo "Checked package overlay: $WEB/src/Http/routes.php"
   exit 1
 }
+echo "Active SeAT web provider: $PROVIDER_FILE"
 echo "Active SeAT web package: $ACTIVE_WEB_ROOT"
 
 for rel in "${FILES[@]}"; do
