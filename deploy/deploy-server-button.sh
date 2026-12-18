@@ -58,7 +58,7 @@ PROVIDER_FILE="$(docker exec "$FRONT_CONTAINER" php artisan tinker --execute='ec
 # SeAT WebServiceProvider is in <package-root>/src, so resolve the package root
 # from that path and validate the route entrypoint inside the container.
 ACTIVE_WEB_ROOT="$(dirname "$(dirname "$PROVIDER_FILE")")"
-docker exec "$FRONT_CONTAINER" sh -lc 'test -f "$1/src/Http/routes.php"' sh "$ACTIVE_WEB_ROOT" || {
+docker exec "$FRONT_CONTAINER" test -f "$ACTIVE_WEB_ROOT/src/Http/routes.php" || {
   echo "Active provider package does not contain src/Http/routes.php: $ACTIVE_WEB_ROOT"
   echo "Provider reported by Laravel: $PROVIDER_FILE"
   exit 1
