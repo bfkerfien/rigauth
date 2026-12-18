@@ -54,7 +54,7 @@ The unified release:
 2. Creates a timestamped backup of the installed application packages and database before changing files or running migrations.
 3. Installs the canonical application source, Asset Manager, ship-production package, and package configuration together.
 4. Runs all registered database migrations without dropping existing records.
-5. verifies the routes, migrations, and background command registrations for the complete application.
+5. Verifies the routes, migrations, and background command registrations for the complete application.
 6. Rebuilds application caches and restarts the front end, worker, and scheduler processes together.
 7. Retains the backup under `/root/rigauth-deploy-<timestamp>`.
 
