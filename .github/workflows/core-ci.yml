@@ -41,3 +41,22 @@ jobs:
           docker compose -p rigauth-ci config --quiet
       - name: Build production PHP image
         run: docker build --pull -t rigauth-ci:latest .
+
+      - name: Run production stack integration check
+        run: |
+          docker network create traefik
+          docker compose -p rigauth-ci up -d
+          docker compose -p rigauth-ci exec -T app php artisan migrate --force
+          docker compose -p rigauth-ci exec -T app php artisan optimize
+          docker compose -p rigauth-ci exec -T app php artisan tinker --execute='echo app("redis")->connection()->ping();'
+          for attempt in $(seq 1 30); do
+            if docker compose -p rigauth-ci exec -T web sh -lc 'wget -q -O /dev/null http://127.0.0.1:8080/up'; then
+              break
+            fi
+            sleep 2
+          done
+          docker compose -p rigauth-ci exec -T web sh -lc 'wget -q -O /dev/null http://127.0.0.1:8080/up'
+          docker compose -p rigauth-ci ps
+      - name: Stop production stack
+        if: always()
+        run: docker compose -p rigauth-ci down -v
