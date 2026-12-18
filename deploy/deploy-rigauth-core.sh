@@ -30,7 +30,7 @@ for key in APP_URL RIGAUTH_DOMAIN DB_DATABASE DB_USERNAME DB_PASSWORD DB_ROOT_PA
 done
 [[ "$(env_value APP_DEBUG)" == "false" ]] || fail "APP_DEBUG must be false in production."
 [[ "$(env_value APP_ENV)" == "production" ]] || fail "APP_ENV must be production."
-[[ "$(env_value REDIS_CLIENT)" == "predis" ]] || fail "REDIS_CLIENT must be predis."
+[[ "$(env_value REDIS_CLIENT)" == "phpredis" ]] || fail "REDIS_CLIENT must be phpredis."
 DOMAIN="$(env_value RIGAUTH_DOMAIN)"
 [[ "$(env_value APP_URL)" == "https://$DOMAIN" ]] || fail "APP_URL must be https://$DOMAIN."
 [[ "$(env_value EVE_SSO_REDIRECT_URI)" == "https://$DOMAIN/auth/eve/callback" ]] || fail "EVE_SSO_REDIRECT_URI must match the public callback URL."
