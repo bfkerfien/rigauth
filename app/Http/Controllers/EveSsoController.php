@@ -26,9 +26,9 @@ class EveSsoController
         $code=$request->string('code')->toString();abort_if($code==='',400,'Authorization code is missing.');
         $clientId=config('services.eve.client_id');$clientSecret=config('services.eve.client_secret');$redirectUri=config('services.eve.redirect_uri');
         abort_unless($clientId && $clientSecret && $redirectUri,503,'EVE SSO is not configured.');
-        $token=Http::asForm()->withBasicAuth($clientId,$clientSecret)->acceptJson()->post('https://login.eveonline.com/v2/oauth/token',['grant_type'=>'authorization_code','code'=>$code])->throw()->json();
+        $token=Http::timeout(15)->connectTimeout(5)->asForm()->withBasicAuth($clientId,$clientSecret)->acceptJson()->post('https://login.eveonline.com/v2/oauth/token',['grant_type'=>'authorization_code','code'=>$code])->throw()->json();
         $accessToken=$token['access_token'] ?? null;abort_unless(is_string($accessToken) && $accessToken!=='',502,'EVE SSO did not return an access token.');
-        $identity=Http::withToken($accessToken)->acceptJson()->get('https://login.eveonline.com/oauth/verify')->throw()->json();
+        $identity=Http::timeout(15)->connectTimeout(5)->withToken($accessToken)->acceptJson()->get('https://login.eveonline.com/oauth/verify')->throw()->json();
         $characterId=(int)($identity['CharacterID'] ?? 0);$characterName=$identity['CharacterName'] ?? null;$ownerHash=$identity['CharacterOwnerHash'] ?? null;
         abort_unless($characterId>0 && is_string($characterName) && is_string($ownerHash),502,'EVE SSO returned an invalid character identity.');
         $adminIds=array_map('intval',config('services.eve.admin_character_ids',[]));
@@ -37,7 +37,7 @@ class EveSsoController
         $user->refresh_token=$token['refresh_token'] ?? $user->refresh_token;
         $user->token_expires_at=now()->addSeconds((int)($token['expires_in'] ?? 1200));
         $user->scopes=preg_split('/[\s,]+/',trim((string)($identity['Scopes'] ?? ''))) ?: [];
-        if(in_array($characterId,$adminIds,true)) $user->is_admin=true;
+        $user->is_admin=in_array($characterId,$adminIds,true);
         $user->save();Auth::login($user,true);$request->session()->regenerate();
         return redirect()->intended(route('home'));
     }
