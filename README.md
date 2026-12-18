@@ -1,40 +1,74 @@
-# SeAT source and deployment
+# Rigauth
 
-This repository tracks the pinned upstream SeAT source plus the Triglavian Consortium's SeAT modules. `sources.lock.json` records the upstream revisions; `upstream/` contains the corresponding Git submodules.
+Rigauth is the Triglavian Consortium operations application. The repository's `main` branch is the single source of truth for the application, its modules, deployment configuration, and background-process code.
 
-## Clone and restore the source
+## Application modules
 
-```sh
-git clone --recurse-submodules https://github.com/bfkerfien/rigauth.git
-cd rigauth
-sudo bash ./restore-seat-source.sh /opt/seat-source
-```
+The unified application includes:
 
-The restore script exits without changing anything if its destination already exists. It checks out the pinned upstream repositories, applies the small header/Fittings patches, and overlays the tracked custom source and Asset Manager package. The generated SeAT Docker override registers both package namespaces and the Asset Manager service provider.
+- Fittings and doctrine tools
+- Reactions planning and production data
+- Planetary Industry planning
+- Market and comparison tools
+- Potchven Finances
+- Mining Ledger
+- Triglavian Cookbook
+- Divine Reign ratting and exploration tracking
+- Regional Exploration maps, signatures, scans, and infrastructure
+- Asset Manager
+- Crane and Bustard production planning
+- Triglavian administration
+- Restricted deployment controls
 
-The restored SeAT UI includes fittings and doctrines, reactions, Planetary Industry planning, the market browser, Potchven Finance, the mining ledger, the Triglavian Cookbook, Divine Reign, exploration maps, Triglavian administration, and Asset Manager. Their routes and pages run within SeAT authentication. The public SSO issuer and callback use `auth.triglavianconsortium.com`.
+All application modules use the same authenticated application session. The Buyback service remains separately deployed and is not part of this application release.
 
-The Potchven Finance interface reads SeAT's `fin_*` tables. Existing records from the restored SeAT database are preserved. Scheduled ESI refresh requires the original private Finance configuration archive, including its token-encryption key and EVE client settings. That archive is not available on this host and secrets are never stored here.
+## Deployment
 
-Asset Manager's UI and local tables are included. Review its live SeAT authorization and ESI scopes before scheduling new data refreshes; never commit tokens or server environment files.
+There is one deployment entry point. It always fast-forwards `main` and deploys the complete application as one release.
 
-Do not commit a server `.env` file or generated credentials here. Keep deployment secrets on each server.
+### Initial unified deployment and deployment-control setup
 
-## Install SeAT at triglavianconsortium.com
+On the application host:
 
-SeAT runs from the official SeAT Docker image, pinned to the current official release. The deployment overlay routes the root domain through the server's existing Traefik network. Rig Auth uses its own Compose project and MariaDB volume, separate from Buyback.
-
-On the SeAT host, clone this repository to /opt/rigauth, then run bash /opt/rigauth/deploy/install-seat.sh.
-
-The installer backs up the server .env and package tree, preserves the EVE SSO callback, sets the public app URL, installs the local SeAT plugins, and starts the web, worker, scheduler, Redis, and MariaDB services. Crane and Bustard are loaded by the local Triglavian Ship Production SeAT plugin.
-
-## Deploy the reaction planner
-
-After pulling this repository on the SeAT host, run the deployment script from `/opt/rigauth`:
-
-```sh
+```bash
 cd /opt/rigauth
-bash ./deploy-reactions.sh
+sudo bash deploy/deploy-server-button.sh
 ```
 
-The script fast-forwards `main`, backs up the live SeAT controller and view, installs the reaction planner updates, clears and rebuilds Laravel's view cache, verifies the recipe route, and restarts the SeAT front container.
+This installs the complete application and configures the restricted deployment control. The control remains limited to accounts linked to Ipowimo or Turaneau.
+
+### Subsequent deployments
+
+From the host:
+
+```bash
+cd /opt/rigauth
+sudo bash deploy/deploy-rigauth.sh
+```
+
+Or use **Deploy Rigauth** inside the application.
+
+The unified release:
+
+1. Requires a clean checkout and fast-forwards `main`; it never switches to a module branch.
+2. Creates a timestamped backup of the installed application packages and database before changing files or running migrations.
+3. Installs the canonical application source, Asset Manager, ship-production package, and package configuration together.
+4. Runs all registered database migrations without dropping existing records.
+5. verifies the routes, migrations, and background command registrations for the complete application.
+6. Rebuilds application caches and restarts the front end, worker, and scheduler processes together.
+7. Retains the backup under `/root/rigauth-deploy-<timestamp>`.
+
+If a deployment fails after file installation, the script restores the previous application packages and restarts the application processes. Database migrations are not destructively rolled back; the pre-deployment database dump is retained in the backup directory.
+
+## Background processing
+
+The application worker and scheduler are restarted as part of every unified deployment so that loaded code and scheduled work use the same release. Asset Manager's commands are registered by its application provider. Its corporation synchronization schedule remains controlled by the existing feature flags and configuration.
+
+Dedicated workers remain separate where a feature requires its own worker. The unified deployment updates the tracked worker code and restarts the configured worker services; it does not merge separate worker responsibilities.
+
+## Source and secrets
+
+- Commit application changes to `main` only.
+- Keep production environment files, API credentials, tokens, and encryption keys on the host.
+- Never commit generated credentials or production `.env` files.
+- Existing database records are preserved; the deployment creates a database dump before applying migrations.
