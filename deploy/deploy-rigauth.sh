@@ -73,7 +73,7 @@ fi
 git -C "$REPO" pull --ff-only origin main
 [[ "$(git -C "$REPO" branch --show-current)" == "main" ]] || stop "Deployment must run from main."
 bash -n "$REPO/deploy/deploy-rigauth.sh"
-python3 -c 'import ast,pathlib; ast.parse(pathlib.Path("'"$REPO"'/deploy/rigauth-deploy-runner.py").read_text())'
+python3 -c 'import ast,pathlib,sys; ast.parse(pathlib.Path(sys.argv[1]).read_text())' "$REPO/deploy/rigauth-deploy-runner.py"
 
 compose config --quiet
 docker inspect "$FRONT_CONTAINER" >/dev/null 2>&1 || stop "The running front application container was not found."
