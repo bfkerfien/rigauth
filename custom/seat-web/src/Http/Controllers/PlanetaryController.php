@@ -18,7 +18,7 @@ class PlanetaryController extends Controller
         $required = ['planetSchematics', 'planetSchematicsTypeMap', 'invTypes', 'invGroups'];
         foreach ($required as $table) {
             if (!Schema::hasTable($table)) {
-                $recipeError = 'Planetary schematic data is not available in this SeAT database yet. The PI tabs are installed, but recipe rankings need the EVE SDE planetary schematic tables.';
+                $recipeError = 'Planetary schematic data is missing. Extract the EVE SDE JSONL archive, then run: php artisan assetmgr:import-planetary-sde /path/to/extracted/sde. The importer searches subfolders for planetSchematics.jsonl and planetSchematicsTypeMap.jsonl.';
                 break;
             }
         }
@@ -59,7 +59,7 @@ class PlanetaryController extends Controller
                         'materials' => $materials,
                     ];
                 }
-                if (!$recipes) $recipeError = 'No P2/P3/P4 recipes were found in the local planetary schematic tables. Verify the installed EVE SDE version and table names.';
+                if (!$recipes) $recipeError = 'The planetary schematic tables exist but contain no usable P2/P3/P4 recipes. Re-run assetmgr:import-planetary-sde against the extracted EVE SDE JSONL directory and check the import output.';
             } catch (\Throwable $e) {
                 report($e);
                 $recipeError = 'The local planetary schematic data could not be read. Check the SeAT database schema and application logs.';
