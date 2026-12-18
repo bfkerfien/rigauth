@@ -39,6 +39,7 @@ git pull --ff-only origin main
 }
 
 [[ -d "$WEB" ]] || { echo "Missing SeAT web source at $WEB."; exit 1; }
+[[ -w "$WEB" ]] || { echo "SeAT web overlay is not writable on the host: $WEB"; exit 1; }
 # Use the known SeAT front container, never an arbitrary worker or scheduler.
 [[ -n "$FRONT_CONTAINER" ]] || {
   echo "Could not identify a running SeAT Laravel container."
@@ -84,7 +85,6 @@ rollback() {
       if [[ -f "$BACKUP/$rel.__MISSING" ]]; then rm -f "$WEB/$rel"
       elif [[ -f "$BACKUP/$rel" ]]; then install -D -m 0644 "$BACKUP/$rel" "$WEB/$rel"; fi
     done
-    docker cp "$WEB/." "$FRONT_CONTAINER:$ACTIVE_WEB_ROOT/" >/dev/null 2>&1 || true
     docker exec "$FRONT_CONTAINER" php artisan route:clear >/dev/null 2>&1 || true
     docker exec "$FRONT_CONTAINER" php artisan view:clear >/dev/null 2>&1 || true
   fi
@@ -96,10 +96,9 @@ for rel in "${FILES[@]}"; do
   install -D -m 0644 "$REPO/custom/seat-web/$rel" "$WEB/$rel"
 done
 
-# Copy the overlay into the exact package directory containing the provider
-# Laravel actually booted. This honors seat-docker-override.json's PSR-4 map.
-docker cp "$WEB/." "$FRONT_CONTAINER:$ACTIVE_WEB_ROOT/"
-
+# The active package is bind-mounted from the host overlay at $WEB. The
+# container mount is read-only, so update the host source directly and do not
+# use docker cp, which Docker rejects for this mount.
 docker exec "$FRONT_CONTAINER" php artisan route:clear
 docker exec "$FRONT_CONTAINER" php artisan view:clear
 docker exec "$FRONT_CONTAINER" php artisan view:cache
