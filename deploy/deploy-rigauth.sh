@@ -72,6 +72,7 @@ else
 fi
 git -C "$REPO" pull --ff-only origin main
 [[ "$(git -C "$REPO" branch --show-current)" == "main" ]] || stop "Deployment must run from main."
+[[ "$(git -C "$REPO" rev-parse HEAD)" == "$(git -C "$REPO" rev-parse origin/main)" ]] || stop "Local main does not exactly match GitHub main."
 bash -n "$REPO/deploy/deploy-rigauth.sh"
 python3 -c 'import ast,pathlib,sys; ast.parse(pathlib.Path(sys.argv[1]).read_text())' "$REPO/deploy/rigauth-deploy-runner.py"
 
@@ -100,6 +101,7 @@ DB_PASSWORD="$(docker exec "$FRONT_CONTAINER" printenv DB_PASSWORD)"
 DB_CONTAINER="$(compose ps -q mariadb)"
 [[ -n "$DB_CONTAINER" ]] || stop "Could not identify the database container."
 
+[[ ! -e "$BACKUP" ]] || stop "A backup directory already exists for this timestamp."
 mkdir -p "$BACKUP"
 chmod 0700 "$BACKUP"
 tar -czf "$BACKUP/packages.tar.gz" -C "$PACKAGES_DIR" eveseat/web assetmgr seat-ship-production override.json
