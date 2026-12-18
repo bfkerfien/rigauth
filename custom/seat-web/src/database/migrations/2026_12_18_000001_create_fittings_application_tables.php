@@ -112,7 +112,7 @@ class CreateFittingsApplicationTables extends Migration
                 $table->unsignedBigInteger('owner_user_id')->nullable();
                 $table->boolean('is_configured')->default(false);
                 $table->timestamps();
-                $table->unique(['character_id', 'location_type']);
+                $table->unique(['character_id', 'location_type'], 'fit_char_doctrine_settings_unique');
             });
         }
 
