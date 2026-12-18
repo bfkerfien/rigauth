@@ -1,9 +1,9 @@
 <aside class="main-sidebar elevation-4 sidebar-dark-primary">
 
-  <!-- Logo -->
-  <a href="{{ route('seatcore::home') }}" class="brand-link">
-    <img class="brand-image img-circle elevation-3" src="{{ asset('web/img/logo.png') }}" alt="SeAT" />
-    <span class="brand-text font-weight-light">S<b>e</b>AT</span>
+  <!-- Rigauth wordmark: intentionally text-only; no inherited product logo. -->
+  <a href="{{ route('seatcore::home') }}" class="brand-link" aria-label="Rigauth home">
+    <span class="brand-text">RIGAUTH</span>
+    <span class="brand-subtitle">TRIGLAVIAN OPERATIONS</span>
   </a>
 
   <!-- sidebar: style can be found in sidebar.less -->
