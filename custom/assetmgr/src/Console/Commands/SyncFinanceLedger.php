@@ -49,7 +49,7 @@ class SyncFinanceLedger extends Command
         }
 
         $stableKey = null;
-        foreach (['external_id', 'source_record_id', 'journal_id', 'entry_id', 'record_id'] as $candidate) {
+        foreach (['external_id', 'source_record_id', 'journal_id', 'entry_id'] as $candidate) {
             if (isset($target[$candidate])) {
                 $stableKey = $candidate;
                 break;
@@ -82,9 +82,7 @@ class SyncFinanceLedger extends Command
                 }
 
                 $division = $ownerType === 'corporation' ? (int) ($record->wallet_division ?? 0) : 0;
-                $sourceType = $ownerType === 'character'
-                    ? 'journal'
-                    : 'journal_division_' . $division;
+                if ($ownerType === 'corporation' && ($division < 1 || $division > 7)) {\n                    $skipped++;\n                    continue;\n                }\n                $sourceType = $ownerType === 'character'\n                    ? 'journal'\n                    : 'journal_division_' . $division;
                 $amount = (float) $record->amount;
                 $referenceType = strtolower((string) ($record->reference_type ?? ''));
                 $description = trim((string) ($record->description ?: $record->reason));
@@ -129,7 +127,6 @@ class SyncFinanceLedger extends Command
                     if (isset($target['description'])) $identity['description'] = $values['description'];
                 }
 
-                $existing = $db->table('fin_wallet_entries')->where($identity)->exists();
                 $db->table('fin_wallet_entries')->updateOrInsert($identity, $values);
                 $insertedOrUpdated++;
             }
