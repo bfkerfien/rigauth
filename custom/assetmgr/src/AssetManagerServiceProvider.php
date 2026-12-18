@@ -18,7 +18,8 @@ use Triglavian\AssetManager\Console\Commands\SyncCorporationMarketOrders;
 use Triglavian\AssetManager\Console\Commands\SyncCorporationWalletJournals;
 use Triglavian\AssetManager\Console\Commands\SyncContracts;
 use Triglavian\AssetManager\Console\Commands\SyncFinanceLedger;
-use Triglavian\AssetManager\Console\Commands\ImportPlanetarySde;\nuse Triglavian\AssetManager\Console\Commands\ReconcileFinanceSessions;
+use Triglavian\AssetManager\Console\Commands\ImportPlanetarySde;
+use Triglavian\AssetManager\Console\Commands\ReconcileFinanceSessions;
 use Triglavian\AssetManager\Services\Assets\AssetSnapshotSource;
 use Triglavian\AssetManager\Services\Assets\EsiAssetSnapshotSource;
 use Triglavian\AssetManager\Services\Assets\AssetAccessTokenProvider;
@@ -103,7 +104,11 @@ class AssetManagerServiceProvider extends AbstractSeatPlugin
                     $schedule->command('assetmgr:sync-finance-ledger')
                         ->everyFifteenMinutes()
                         ->withoutOverlapping();
-\n                    // Recalculate stopped sessions as delayed wallet journal rows arrive.\n                    $schedule->command('assetmgr:reconcile-finance-sessions')\n                        ->everyFifteenMinutes()\n                        ->withoutOverlapping();
+
+                    // Recalculate stopped sessions as delayed wallet journal rows arrive.
+                    $schedule->command('assetmgr:reconcile-finance-sessions')
+                        ->everyFifteenMinutes()
+                        ->withoutOverlapping();
 
                     if (config('assetmgr.corporation_sync_enabled', false)) {
                         $schedule->command('assetmgr:sync-corporations')
