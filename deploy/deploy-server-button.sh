@@ -100,8 +100,11 @@ docker exec "$FRONT_CONTAINER" php artisan view:cache
 ROUTES="$(docker exec "$FRONT_CONTAINER" php artisan route:list --path=deploy-server)"
 printf '%s\n' "$ROUTES"
 printf '%s\n' "$ROUTES" | grep -q 'deploy-server' || { echo "Deploy Server routes were not registered."; exit 1; }
-if docker exec "$FRONT_CONTAINER" php artisan route:list --path=squads | grep -q 'squads'; then
-  echo "Squads routes are still registered; refusing to finish."
+# The SeAT API package independently registers api/v2/squads endpoints.
+# The custom Web routes file intentionally omits the SeAT web Squads routes;
+# only those web routes should block this installation.
+if docker exec "$FRONT_CONTAINER" php artisan route:list --path=squads | grep -q 'seatcore::squads'; then
+  echo "SeAT web Squads routes are still registered; refusing to finish."
   exit 1
 fi
 
