@@ -1,21 +1,16 @@
-# Belt Ratting — SeAT Character Ratting Tracker
+# Divine Reign
 
-Native SeAT module for belt-ratting operations, available to every character authenticated to the signed-in SeAT user.
+Divine Reign is a native Rigauth module for belt-ratting operations and exploration-session tracking.
 
-- Select any of the user's SeAT-authenticated characters.
-- Enforces one active belt-ratting session across all of that user's authenticated characters.
-- Session bounty journals, asset snapshots, event records, history, and ship-performance statistics are scoped to the selected character.
-- Start/stop sessions in MC6-5J.
-- Reads positive bounty journal rows from SeAT character_wallet_journals (bounty_prizes / bounty_prize).
-- Captures SeAT character_assets at session start/stop.
-- Values assets with Jita region 10000002 market aggregates from Fuzzwork; buy maximum preferred, sell minimum fallback.
-- Manual Dread Guristas kill, hauler spawn/kill, and Estamel sighting/kill event recording.
-- Dedicated dr_ tables and Guristas dark-green operations console.
+The canonical deployed source is maintained with the rest of the application under `custom/seat-web`. The historical files in this directory are reference material only and are not copied into production.
 
-MC6-5J is resolved through SeAT solar_systems. Enter the Astrahouse Keepstar structure ID in page settings to include structure assets and nested containers. System assets are included automatically.
+The module supports character-scoped ratting sessions, bounty journal attribution, asset snapshots, event records, session history, ship-performance statistics, and exploration inventory snapshots.
 
-ESI journal and asset rows are SeAT's synchronized cache and can lag gameplay. This module does not invent missing data or force ESI refreshes.
+All releases are performed through the single application deployment:
 
-Deploy after merging this branch to main: `cd /opt/rigauth && bash ./deploy-divine-reign.sh`
+```bash
+cd /opt/rigauth
+sudo bash deploy/deploy-rigauth.sh
+```
 
-The deployment script fast-forwards main, backs up touched SeAT files, applies the sidebar/routes patch, installs module files, migrates, clears caches, verifies routes, and restarts the front service. All records use the existing SeAT database.
+Do not deploy this module separately or apply the archived patch.
