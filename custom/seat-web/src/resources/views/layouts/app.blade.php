@@ -5,8 +5,8 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <!-- favicons -->
-    @include('web::includes.favicon')
+    <!-- Rigauth monogram favicon; no inherited product artwork. -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230e1824'/%3E%3Cpath d='M17 48V16h18c9 0 14 5 14 13 0 6-3 10-8 12l9 7H36l-8-9h-2v9z' fill='%2348c7df'/%3E%3C/svg%3E">
 
     <title>RIGAUTH | @yield('title', 'Command Interface')</title>
 
@@ -25,9 +25,9 @@
     <!-- Google Font -->
     <link rel="preconnect" href="https://fonts.gstatic.com">
     <link href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:ital,wght@0,300;0,400;0,700;1,400&display=swap" rel="stylesheet">
-    <!-- SeAT CSS -->
+    <!-- Base application CSS -->
     <link rel="stylesheet" href="{{ asset('web/css/seat.css') }}">
-    <!-- SeAT Skins CSS -->
+    <!-- Optional appearance overrides -->
     @if(setting('skin') && file_exists(public_path('web/css/skins/' . setting('skin') . '.css')))
       <link rel="stylesheet" href="{{ asset('web/css/skins/' . setting('skin') . '.css') }}" />
     @endif
