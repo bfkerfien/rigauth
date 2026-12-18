@@ -145,10 +145,19 @@ docker exec "$FRONT_CONTAINER" php artisan config:clear
 docker exec "$FRONT_CONTAINER" php artisan route:clear
 docker exec "$FRONT_CONTAINER" php artisan view:clear
 
-# Run all migrations registered by the application and its installed packages.
-docker exec "$FRONT_CONTAINER" php artisan migrate --force
+# Explicitly include both tracked custom migration directories. Relying only on
+# provider auto-discovery can omit older migrations from the package overlay.
+WEB_MIGRATIONS="$ACTIVE_WEB_ROOT/src/database/migrations"
+ASSETMGR_MIGRATIONS="$ACTIVE_PACKAGES_ROOT/assetmgr/database/migrations"
+MIGRATION_PATH_ARGS=(--path="$WEB_MIGRATIONS")
+if docker exec "$FRONT_CONTAINER" test -d "$ASSETMGR_MIGRATIONS"; then
+  MIGRATION_PATH_ARGS+=(--path="$ASSETMGR_MIGRATIONS")
+fi
 
-MIGRATION_STATUS="$(docker exec "$FRONT_CONTAINER" php artisan migrate:status 2>&1)" || {
+# Run all migrations registered by the application and the explicit custom paths.
+docker exec "$FRONT_CONTAINER" php artisan migrate "${MIGRATION_PATH_ARGS[@]}" --force
+
+MIGRATION_STATUS="$(docker exec "$FRONT_CONTAINER" php artisan migrate:status "${MIGRATION_PATH_ARGS[@]}" 2>&1)" || {
   echo "$MIGRATION_STATUS"
   stop "Could not verify migration status."
 }
