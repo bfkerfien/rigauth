@@ -3,23 +3,13 @@ set -Eeuo pipefail
 
 REPO="/opt/rigauth"
 SEAT_DIR="/opt/seat-docker"
-FRONT_CONTAINER="${SEAT_FRONT_CONTAINER:-}"
+FRONT_CONTAINER="${SEAT_FRONT_CONTAINER:-rigauth-front-1}"
 SERVICE_FILE="/etc/systemd/system/rigauth-deploy-runner.service"
 ENV_FILE="/etc/rigauth-deployer.env"
 
 [[ $EUID -eq 0 ]] || { echo "Run this installer with sudo."; exit 1; }
 [[ -d "$REPO/.git" ]] || { echo "Missing Git checkout at $REPO."; exit 1; }
 [[ -f "$REPO/deploy/rigauth-deploy-runner.py" ]] || { echo "Missing deployment runner source."; exit 1; }
-if [[ -z "$FRONT_CONTAINER" ]]; then
-  # Discover the live SeAT Laravel container without assuming Compose names.
-  while IFS= read -r candidate; do
-    [[ -n "$candidate" ]] || continue
-    if docker exec "$candidate" sh -lc 'test -f artisan && php artisan --version >/dev/null 2>&1' >/dev/null 2>&1; then
-      FRONT_CONTAINER="$candidate"
-      break
-    fi
-  done < <(docker ps -q)
-fi
 [[ -n "$FRONT_CONTAINER" ]] || {
   echo "Could not identify a running SeAT Laravel container."
   echo "No runner configuration was changed. Set SEAT_FRONT_CONTAINER to the correct running container ID/name and rerun."
