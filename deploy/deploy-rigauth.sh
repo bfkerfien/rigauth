@@ -80,7 +80,7 @@ for service in front worker scheduler mariadb; do
   compose ps --status running --services | grep -qx "$service" || stop "Required service '$service' is not running."
 done
 
-PROVIDER_FILE="$(docker exec "$FRONT_CONTAINER" php artisan tinker --execute='echo (new ReflectionClass(\\Seat\\Web\\WebServiceProvider::class))->getFileName();' | tail -n 1 | tr -d '\r')"
+PROVIDER_FILE="$(docker exec "$FRONT_CONTAINER" php artisan tinker --execute='echo (new ReflectionClass(\Seat\Web\WebServiceProvider::class))->getFileName();' | tail -n 1 | tr -d '\r')"
 [[ -n "$PROVIDER_FILE" ]] || stop "Could not resolve the active application provider."
 ACTIVE_WEB_ROOT="$(dirname "$(dirname "$PROVIDER_FILE")")"
 docker exec "$FRONT_CONTAINER" test -f "$ACTIVE_WEB_ROOT/src/Http/routes.php" || stop "The active package does not contain the expected route entry point."
