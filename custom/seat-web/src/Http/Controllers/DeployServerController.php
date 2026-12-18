@@ -13,6 +13,7 @@ class DeployServerController extends Controller
     private const SCRIPTS = [
         'rigauth' => ['label' => 'Rigauth', 'description' => 'Deploy every application module, route, view, migration, and background process from main.'],
     ];
+
     private function hasDeployAccess(Request $request): bool
     {
         $user = $request->user();
@@ -20,7 +21,7 @@ class DeployServerController extends Controller
             return false;
         }
 
-        // SeAT installations may expose the EVE character name through either
+        // Application account models may expose the EVE character name through either
         // "name" or "character_name", depending on the model/relation version.
         return $user->characters->contains(function ($character) {
             $names = [
