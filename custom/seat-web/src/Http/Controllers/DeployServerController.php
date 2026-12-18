@@ -16,15 +16,39 @@ class DeployServerController extends Controller
         'reactions' => ['label' => 'Reactions', 'description' => 'Deploy the Reactions Planner and production data.'],
     ];
 
-    private function authorizeCharacter(Request $request): void
+    private function hasDeployAccess(Request $request): bool
     {
         $user = $request->user();
-        $allowed = $user && $user->characters->contains(function ($character) {
-            $name = strtolower((string) ($character->name ?? $character->character_name ?? ''));
-            return in_array($name, ['ipowimo', 'turaneau'], true);
-        });
+        if (!$user) {
+            return false;
+        }
 
-        abort_unless($allowed, 403, 'The Deploy Server control is restricted to the SeAT account linked to Ipowimo or Turaneau.');
+        // SeAT installations may expose the EVE character name through either
+        // "name" or "character_name", depending on the model/relation version.
+        return $user->characters->contains(function ($character) {
+            $names = [
+                $character->name ?? null,
+                $character->character_name ?? null,
+            ];
+
+            foreach ($names as $value) {
+                $name = mb_strtolower(trim((string) $value));
+                if (in_array($name, ['ipowimo', 'turaneau', "turaneau's ghost"], true)) {
+                    return true;
+                }
+            }
+
+            return false;
+        });
+    }
+
+    private function authorizeCharacter(Request $request): void
+    {
+        abort_unless(
+            $this->hasDeployAccess($request),
+            403,
+            'The Deploy Server control is restricted to the SeAT account linked to Ipowimo or Turaneau.'
+        );
     }
 
     private function apiUrl(): string
