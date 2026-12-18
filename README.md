@@ -60,9 +60,21 @@ The unified release:
 
 If a deployment fails after file installation, the script restores the previous application packages and restarts the application processes. Database migrations are not destructively rolled back; the pre-deployment database dump is retained in the backup directory.
 
+## Planetary Industry data
+
+Planetary Industry recipe rankings require the two CCP SDE JSONL exports `planetSchematics.jsonl` and `planetSchematicsTypeMap.jsonl`. After extracting the SDE archive on the application host, import them with:
+
+```bash
+cd /opt/seat-docker
+# Run inside the front application container; replace the host path with the extracted SDE directory mounted in the container.
+docker exec rigauth-front-1 php artisan assetmgr:import-planetary-sde /path/inside/container/to/extracted/sde
+```
+
+The importer searches nested directories, creates the expected SeAT tables when absent, and upserts schematic definitions and input/output mappings. It does not delete existing schematic records.
+
 ## Background processing
 
-The application worker and scheduler are restarted as part of every unified deployment so that loaded code and scheduled work use the same release. Asset Manager's commands are registered by its application provider. Its corporation synchronization schedule remains controlled by the existing feature flags and configuration.
+The application worker and scheduler are restarted as part of every unified deployment so that loaded code and scheduled work use the same release. Asset Manager's commands are registered by its application provider. Wallet journal collection, Finance ledger mirroring, and the 90-minute ISK/hour reconciliation run every 15 minutes when Asset Manager synchronization is enabled. Corporation asset and wallet-journal collection remain controlled by the existing corporation-sync feature flag.
 
 Dedicated workers remain separate where a feature requires its own worker. The unified deployment updates the tracked worker code and restarts the configured worker services; it does not merge separate worker responsibilities.
 
