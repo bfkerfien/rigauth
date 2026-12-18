@@ -35,7 +35,7 @@ class ExplorationController extends Controller
 
         foreach ($requiredTables as $table) {
             if (!Schema::hasTable($table)) {
-                $mapError = 'Rigauth's EVE reference tables are missing. Import the current EVE data package before using Exploration.';
+                $mapError = 'Rigauth\'s EVE reference tables are missing. Import the current EVE data package before using Exploration.';
                 break;
             }
         }
