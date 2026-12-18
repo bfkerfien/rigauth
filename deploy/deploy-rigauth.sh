@@ -145,26 +145,23 @@ docker exec "$FRONT_CONTAINER" php artisan config:clear
 docker exec "$FRONT_CONTAINER" php artisan route:clear
 docker exec "$FRONT_CONTAINER" php artisan view:clear
 
-# Explicitly include both tracked custom migration directories. Relying only on
-# provider auto-discovery can omit older migrations from the package overlay.
-WEB_MIGRATIONS="$ACTIVE_WEB_ROOT/src/database/migrations"
-ASSETMGR_MIGRATIONS="$ACTIVE_PACKAGES_ROOT/assetmgr/database/migrations"
-MIGRATION_PATH_ARGS=(--path="$WEB_MIGRATIONS")
-if docker exec "$FRONT_CONTAINER" test -d "$ASSETMGR_MIGRATIONS"; then
-  MIGRATION_PATH_ARGS+=(--path="$ASSETMGR_MIGRATIONS")
-fi
+# Explicitly run and verify each tracked custom migration directory separately.
+# Laravel's --path option is a single path per invocation; passing multiple
+# --path values can cause one directory to be silently omitted.
+for migration_dir in "$WEB_MIGRATIONS" "$ASSETMGR_MIGRATIONS"; do
+  [[ -d "$migration_dir" ]] || continue
+  docker exec "$FRONT_CONTAINER" php artisan migrate --path="$migration_dir" --force
 
-# Run all migrations registered by the application and the explicit custom paths.
-docker exec "$FRONT_CONTAINER" php artisan migrate "${MIGRATION_PATH_ARGS[@]}" --force
+  MIGRATION_STATUS="$(docker exec "$FRONT_CONTAINER" php artisan migrate:status --path="$migration_dir" 2>&1)" || {
+    echo "$MIGRATION_STATUS"
+    stop "Could not verify migration status for $migration_dir."
+  }
 
-MIGRATION_STATUS="$(docker exec "$FRONT_CONTAINER" php artisan migrate:status "${MIGRATION_PATH_ARGS[@]}" 2>&1)" || {
-  echo "$MIGRATION_STATUS"
-  stop "Could not verify migration status."
-}
-while IFS= read -r migration_file; do
-  migration_name="$(basename "$migration_file" .php)"
-  printf '%s\n' "$MIGRATION_STATUS" | grep -Fq "$migration_name" || stop "Migration is not registered after deployment: $migration_name"
-done < <(find "$REPO/custom/seat-web/src/database/migrations" "$REPO/custom/assetmgr/database/migrations" -type f -name '*.php' 2>/dev/null | sort)
+  while IFS= read -r migration_file; do
+    migration_name="$(basename "$migration_file" .php)"
+    printf '%s\n' "$MIGRATION_STATUS" | grep -Fq "$migration_name" || stop "Migration is not registered after deployment: $migration_name"
+  done < <(find "$migration_dir" -type f -name '*.php' | sort)
+done
 
 # Verify every application area is registered before restarting live services.
 for route_path in fittings reactions pi market potchven-finances mining cookbook divine-reign exploration deploy-server assetmgr production; do
