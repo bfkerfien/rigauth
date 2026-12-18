@@ -1,86 +1,43 @@
 # Rigauth
 
-Rigauth is the Triglavian Consortium operations application. The repository's `main` branch is the single source of truth for the application, its modules, deployment configuration, and background-process code.
+Rigauth is the Triglavian Consortium's web application. It is hosted on the application server and accessed through a browser.
 
-## Application modules
+## Core runtime
 
-The unified application includes:
+The root application is an independent Laravel web runtime with:
+- PHP-FPM and Nginx web serving
+- MariaDB persistence
+- Redis-backed queues
+- Dedicated worker and scheduler services
+- EVE Online SSO sign-in and encrypted character token storage
+- A health endpoint at `/up`
 
-- Fittings and doctrine tools
-- Reactions planning and production data
-- Planetary Industry planning
-- Market and comparison tools
-- Potchven Finances
-- Mining Ledger
-- Triglavian Cookbook
-- Divine Reign ratting and exploration tracking
-- Regional Exploration maps, signatures, scans, and infrastructure
-- Asset Manager
-- Crane and Bustard production planning
-- Triglavian administration
-- Restricted deployment controls
+The application core lives at the repository root. Existing feature source directories are preserved and are not changed by core-runtime work.
 
-All application modules use the same authenticated application session. The Buyback service remains separately deployed and is not part of this application release.
+## Configuration
+
+Copy `.env.example` to `.env` and configure:
+- `APP_URL` and `RIGAUTH_DOMAIN`
+- `DB_PASSWORD` and `DB_ROOT_PASSWORD`
+- `EVE_SSO_CLIENT_ID`, `EVE_SSO_CLIENT_SECRET`, and `EVE_SSO_REDIRECT_URI`
+- `EVE_SSO_SCOPES` as a space-separated list
+- `RIGAUTH_ADMIN_CHARACTER_IDS` as comma-separated character IDs
+
+Keep `.env`, credentials, encryption keys, and production data out of Git.
 
 ## Deployment
 
-There is one deployment entry point. It always fast-forwards `main` and deploys the complete application as one release.
-
-### Initial unified deployment and deployment-control setup
-
-On the application host:
+The new core stack has its own deployment entry point:
 
 ```bash
 cd /opt/rigauth
-sudo bash deploy/deploy-server-button.sh
+sudo bash deploy/deploy-rigauth-core.sh
 ```
 
-This installs the complete application and configures the restricted deployment control. The control remains limited to accounts linked to Ipowimo or Turaneau.
+The script deploys the web service, database, Redis, worker, and scheduler using the root `docker-compose.yml`. It checks out `main`, refuses a dirty working tree, applies core migrations, optimizes the application, and checks the HTTP health endpoint.
 
-### Subsequent deployments
+The first run creates `.env.example` as `.env` if no environment file exists, then stops so production settings can be supplied. It does not overwrite an existing environment file or database volume.
 
-From the host:
+## Scope
 
-```bash
-cd /opt/rigauth
-sudo bash deploy/deploy-rigauth.sh
-```
-
-Or use **Deploy Rigauth** inside the application.
-
-The unified release:
-
-1. Requires a clean checkout and fast-forwards `main`; it never switches to a module branch.
-2. Creates a timestamped backup of the installed application packages and database before changing files or running migrations.
-3. Installs the canonical application source, Asset Manager, ship-production package, and package configuration together.
-4. Runs all registered database migrations without dropping existing records.
-5. Verifies the routes, migrations, and background command registrations for the complete application.
-6. Rebuilds application caches and restarts the front end, worker, and scheduler processes together.
-7. Retains the backup under `/root/rigauth-deploy-<timestamp>`.
-
-If a deployment fails after file installation, the script restores the previous application packages and restarts the application processes. Database migrations are not destructively rolled back; the pre-deployment database dump is retained in the backup directory.
-
-## Planetary Industry data
-
-Planetary Industry recipe rankings require the two CCP SDE JSONL exports `planetSchematics.jsonl` and `planetSchematicsTypeMap.jsonl`. After extracting the SDE archive on the application host, import them with:
-
-```bash
-cd /opt/seat-docker
-# Run inside the front application container; replace the host path with the extracted SDE directory mounted in the container.
-docker exec rigauth-front-1 php artisan assetmgr:import-planetary-sde /path/inside/container/to/extracted/sde
-```
-
-The importer searches nested directories, creates the expected SeAT tables when absent, and upserts schematic definitions and input/output mappings. It does not delete existing schematic records.
-
-## Background processing
-
-The application worker and scheduler are restarted as part of every unified deployment so that loaded code and scheduled work use the same release. Asset Manager's commands are registered by its application provider. Wallet journal collection, Finance ledger mirroring, and the 90-minute ISK/hour reconciliation run every 15 minutes when Asset Manager synchronization is enabled. Corporation asset and wallet-journal collection remain controlled by the existing corporation-sync feature flag.
-
-Dedicated workers remain separate where a feature requires its own worker. The unified deployment updates the tracked worker code and restarts the configured worker services; it does not merge separate worker responsibilities.
-
-## Source and secrets
-
-- Commit application changes to `main` only.
-- Keep production environment files, API credentials, tokens, and encryption keys on the host.
-- Never commit generated credentials or production `.env` files.
-- Existing database records are preserved; the deployment creates a database dump before applying migrations.
+Core changes belong in the root application, `bootstrap/`, `config/`, `routes/`, `app/`, `database/migrations/`, and deployment infrastructure. Feature application source is intentionally left untouched during core work.
