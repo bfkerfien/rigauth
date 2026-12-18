@@ -82,7 +82,13 @@ class SyncFinanceLedger extends Command
                 }
 
                 $division = $ownerType === 'corporation' ? (int) ($record->wallet_division ?? 0) : 0;
-                if ($ownerType === 'corporation' && ($division < 1 || $division > 7)) {\n                    $skipped++;\n                    continue;\n                }\n                $sourceType = $ownerType === 'character'\n                    ? 'journal'\n                    : 'journal_division_' . $division;
+                if ($ownerType === 'corporation' && ($division < 1 || $division > 7)) {
+                    $skipped++;
+                    continue;
+                }
+                $sourceType = $ownerType === 'character'
+                    ? 'journal'
+                    : 'journal_division_' . $division;
                 $amount = (float) $record->amount;
                 $referenceType = strtolower((string) ($record->reference_type ?? ''));
                 $description = trim((string) ($record->description ?: $record->reason));
@@ -112,7 +118,6 @@ class SyncFinanceLedger extends Command
                 if (isset($target['journal_id'])) $values['journal_id'] = (string) ($record->source_record_id ?: $record->external_id);
                 if (isset($target['entry_id'])) $values['entry_id'] = (string) ($record->source_record_id ?: $record->external_id);
                 if (isset($target['record_id'])) $values['record_id'] = (string) ($record->source_record_id ?: $record->external_id);
-                if (isset($target['created_at'])) $values['created_at'] = now();
                 if (isset($target['updated_at'])) $values['updated_at'] = now();
 
                 $identity = ['owner_id' => (int) $owner->id, 'source_type' => $sourceType];
@@ -127,7 +132,13 @@ class SyncFinanceLedger extends Command
                     if (isset($target['description'])) $identity['description'] = $values['description'];
                 }
 
-                $db->table('fin_wallet_entries')->updateOrInsert($identity, $values);
+                $entries = $db->table('fin_wallet_entries')->where($identity);
+                if ($entries->exists()) {
+                    $entries->update($values);
+                } else {
+                    if (isset($target['created_at'])) $values['created_at'] = now();
+                    $db->table('fin_wallet_entries')->insert($values);
+                }
                 $insertedOrUpdated++;
             }
         });
