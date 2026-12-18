@@ -116,13 +116,19 @@ fi
 bash "$REPO/deploy/install-deploy-runner.sh"
 
 # The runner installer restarts the front container to load the new environment.
-# Verify the routes again against the restarted live front container.
-docker exec "$FRONT_CONTAINER" php artisan route:list --path=deploy-server | grep -q 'deploy-server' || {
-  echo "Deploy Server routes are missing after runner installation."
-  exit 1
-}
+# Clear Laravel's route cache AFTER restart: the container entrypoint may have
+# rebuilt a stale route cache before the host overlay was re-read.
+docker exec "$FRONT_CONTAINER" php artisan route:clear
 docker exec "$FRONT_CONTAINER" php artisan view:clear
 docker exec "$FRONT_CONTAINER" php artisan view:cache
+
+# Verify the live routes only after rebuilding the cache on the restarted app.
+POST_RESTART_ROUTES="$(docker exec "$FRONT_CONTAINER" php artisan route:list --path=deploy-server)"
+printf '%s\\n' "$POST_RESTART_ROUTES"
+printf '%s\\n' "$POST_RESTART_ROUTES" | grep -q 'seatcore::deploy-server' || {
+  echo "Deploy Server routes are missing after restart and route-cache rebuild."
+  exit 1
+}
 echo "SUCCESS: Deploy Server routes and views are installed on $FRONT_CONTAINER."
 echo "The sidebar entry is enabled for accounts linked to Ipowimo or Turaneau."
 echo "Backup retained at $BACKUP"
