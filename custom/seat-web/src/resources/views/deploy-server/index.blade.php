@@ -1,8 +1,8 @@
 @extends('web::layouts.grids.12')
 
-@section('title', 'Deploy Server')
-@section('page_header', 'Deploy Server')
-@section('page_description', 'Run approved SeAT deployment scripts on the host server')
+@section('title', 'Deploy Rigauth')
+@section('page_header', 'Deploy Rigauth')
+@section('page_description', 'Deploy the complete Rigauth application from main')
 
 @section('full')
   @if (session('success'))
@@ -15,12 +15,12 @@
     </div>
   @endif
 
-  <div class="alert alert-warning">
-    Deployments modify the live SeAT installation and may restart the SeAT front service. Only one deployment can run at a time. The Finance deployment is intentionally not listed because its existing script switches branches and prompts interactively for a database password.
+  <div class="alert alert-info">
+    This is the single deployment entry point. It updates every tracked module and its routes, views, migrations, package configuration, and background processes together. A backup is created before files or database migrations are changed.
   </div>
 
   <div class="card">
-    <div class="card-header"><h3 class="card-title">Available deployments</h3></div>
+    <div class="card-header"><h3 class="card-title">Full application deployment</h3></div>
     <div class="card-body">
       @foreach ($scripts as $key => $script)
         <div class="d-flex flex-wrap justify-content-between align-items-center border-bottom py-3">
@@ -29,10 +29,10 @@
             <div class="text-muted">{{ $script['description'] }}</div>
             <small class="deploy-status text-muted" data-script="{{ $key }}">Checking status…</small>
           </div>
-          <form method="POST" action="{{ route('seatcore::deploy-server.run') }}" onsubmit="return confirm('Start the {{ $script['label'] }} deployment on the live server?');">
+          <form method="POST" action="{{ route('seatcore::deploy-server.run') }}" onsubmit="return confirm('Start the complete Rigauth deployment on the live server?');">
             @csrf
             <input type="hidden" name="script" value="{{ $key }}">
-            <button type="submit" class="btn btn-primary"><i class="fas fa-play mr-1"></i> Deploy {{ $script['label'] }}</button>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-play mr-1"></i> Deploy Rigauth</button>
           </form>
         </div>
       @endforeach
