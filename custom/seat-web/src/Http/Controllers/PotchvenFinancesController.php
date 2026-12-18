@@ -245,11 +245,27 @@ class PotchvenFinancesController extends Controller
 
         $owners = $has('fin_owners') ? $db->table('fin_owners')->orderBy('owner_type')->orderBy('display_name')->get() : collect();
         $telemetryQuantity = $this->telemetryQuantity();
-        // Sites this period are the current telemetry inventory in CorpSAG3 divided by 60.
-        // Do not subtract a baseline; ISK/hour session telemetry is calculated separately.
-        $sites = $telemetryQuantity !== null
-            ? intdiv(max(0, $telemetryQuantity), 60)
+        // Count only telemetry added since the financial period was reset.
+        // resetFinancialPeriod() captures the starting CorpSAG3 inventory so old
+        // stock is not incorrectly counted as sites earned in the new period.
+        $telemetryBaseline = $has('fin_app_settings')
+            ? $db->table('fin_app_settings')->where('setting_key', 'telemetry_baseline_quantity')->value('setting_value')
+            : null;
+
+        // Older installations may have a period start but no telemetry baseline.
+        // Establish one from the current snapshot rather than counting all historic stock.
+        if ($telemetryQuantity !== null && $telemetryBaseline === null && $has('fin_app_settings')) {
+            $telemetryBaseline = (string) $telemetryQuantity;
+            $db->table('fin_app_settings')->updateOrInsert(
+                ['setting_key' => 'telemetry_baseline_quantity'],
+                ['setting_value' => $telemetryBaseline, 'updated_at' => now()]
+            );
+        }
+
+        $newTelemetryQuantity = $telemetryQuantity !== null
+            ? max(0, $telemetryQuantity - (int) ($telemetryBaseline ?? 0))
             : 0;
+        $sites = intdiv($newTelemetryQuantity, 60);
         $expenses = 0;
         if ($has('fin_wallet_entries') && $has('fin_owners')) {
             $expenses = (float) $db->table('fin_wallet_entries as e')->join('fin_owners as o', 'o.id', '=', 'e.owner_id')
