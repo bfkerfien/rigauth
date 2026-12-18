@@ -3,6 +3,16 @@ set -Eeuo pipefail
 REPO=/opt/rigauth
 PROJECT=rigauth-core
 cd "$REPO"
+DEPLOY_STARTED=0
+DEPLOY_SUCCEEDED=0
+rollback_on_failure() {
+  status=$?
+  if [[ "$DEPLOY_STARTED" -eq 1 && "$DEPLOY_SUCCEEDED" -ne 1 ]]; then
+    docker compose -p "$PROJECT" stop web worker scheduler app >/dev/null 2>&1 || true
+  fi
+  return "$status"
+}
+trap rollback_on_failure EXIT
 fail() { echo "ERROR: $*" >&2; exit 1; }
 env_value() { awk -F= -v key="$1" '$1 == key {sub(/^[^=]*=/, ""); value=$0} END {print value}' .env; }
 [[ "$EUID" -eq 0 ]] || fail "Run with sudo."
@@ -39,12 +49,14 @@ TRAEFIK_NETWORK="${TRAEFIK_NETWORK:-traefik}"
 docker network inspect "$TRAEFIK_NETWORK" >/dev/null 2>&1 || fail "Docker proxy network '$TRAEFIK_NETWORK' does not exist."
 docker compose -p "$PROJECT" config --quiet
 docker compose -p "$PROJECT" build --pull app
+DEPLOY_STARTED=1
 docker compose -p "$PROJECT" up -d
 docker compose -p "$PROJECT" exec -T app php artisan migrate --force
 docker compose -p "$PROJECT" exec -T app php artisan optimize
 for attempt in $(seq 1 30); do
   if docker compose -p "$PROJECT" exec -T web sh -lc 'wget -q -O /dev/null http://127.0.0.1:8080/up'; then
     echo "Rigauth core health check passed."
+    DEPLOY_SUCCEEDED=1
     exit 0
   fi
   sleep 2

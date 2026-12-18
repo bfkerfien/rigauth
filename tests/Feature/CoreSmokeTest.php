@@ -86,4 +86,45 @@ class CoreSmokeTest extends TestCase
         $this->assertNotSame('refresh-token-secret', $user->getRawOriginal('refresh_token'));
         $this->assertNotSame('owner-hash-secret', $user->getRawOriginal('character_owner_hash'));
     }
+    public function test_admin_access_is_revoked_when_character_is_removed_from_admin_allowlist(): void
+    {
+        User::create([
+            'character_id' => 654321,
+            'character_name' => 'Former Admin',
+            'character_owner_hash' => 'old-owner-hash',
+            'access_token' => 'old-access-token',
+            'refresh_token' => 'old-refresh-token',
+            'token_expires_at' => now()->addMinutes(10),
+            'scopes' => [],
+            'is_admin' => true,
+        ]);
+
+        config([
+            'services.eve.client_id' => 'test-client-id',
+            'services.eve.client_secret' => 'test-client-secret',
+            'services.eve.redirect_uri' => 'https://auth.triglavianconsortium.com/auth/eve/callback',
+            'services.eve.admin_character_ids' => [],
+        ]);
+
+        Http::fake([
+            'login.eveonline.com/v2/oauth/token' => Http::response([
+                'access_token' => 'new-access-token',
+                'refresh_token' => 'new-refresh-token',
+                'expires_in' => 1200,
+            ]),
+            'login.eveonline.com/oauth/verify' => Http::response([
+                'CharacterID' => 654321,
+                'CharacterName' => 'Former Admin',
+                'CharacterOwnerHash' => 'new-owner-hash',
+                'Scopes' => '',
+            ]),
+        ]);
+
+        $this->withSession(['eve_sso_state' => 'valid-state'])
+            ->get('/auth/eve/callback?code=authorization-code&state=valid-state')
+            ->assertRedirect(route('home'));
+
+        $this->assertFalse(User::query()->where('character_id', 654321)->firstOrFail()->is_admin);
+    }
+
 }
