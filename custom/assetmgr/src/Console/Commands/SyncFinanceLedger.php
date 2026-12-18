@@ -49,7 +49,7 @@ class SyncFinanceLedger extends Command
         }
 
         $stableKey = null;
-        foreach (['external_id', 'source_record_id', 'journal_id', 'entry_id'] as $candidate) {
+        foreach (['external_id', 'source_record_id', 'journal_id'] as $candidate) {
             if (isset($target[$candidate])) {
                 $stableKey = $candidate;
                 break;
@@ -116,8 +116,6 @@ class SyncFinanceLedger extends Command
                     $values['source_record_id'] = (string) ($record->source_record_id ?: $record->external_id);
                 }
                 if (isset($target['journal_id'])) $values['journal_id'] = (string) ($record->source_record_id ?: $record->external_id);
-                if (isset($target['entry_id'])) $values['entry_id'] = (string) ($record->source_record_id ?: $record->external_id);
-                if (isset($target['record_id'])) $values['record_id'] = (string) ($record->source_record_id ?: $record->external_id);
                 if (isset($target['updated_at'])) $values['updated_at'] = now();
 
                 $identity = ['owner_id' => (int) $owner->id, 'source_type' => $sourceType];
