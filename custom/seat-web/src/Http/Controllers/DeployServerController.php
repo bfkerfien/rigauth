@@ -11,11 +11,8 @@ use Illuminate\View\View;
 class DeployServerController extends Controller
 {
     private const SCRIPTS = [
-        'divine-reign' => ['label' => 'Divine Reign', 'description' => 'Deploy the Divine Reign ratting and finance module.'],
-        'exploration' => ['label' => 'Exploration', 'description' => 'Deploy the Exploration maps, scans, and wormhole tools.'],
-        'reactions' => ['label' => 'Reactions', 'description' => 'Deploy the Reactions Planner and production data.'],
+        'rigauth' => ['label' => 'Rigauth', 'description' => 'Deploy every application module, route, view, migration, and background process from main.'],
     ];
-
     private function hasDeployAccess(Request $request): bool
     {
         $user = $request->user();
@@ -47,7 +44,7 @@ class DeployServerController extends Controller
         abort_unless(
             $this->hasDeployAccess($request),
             403,
-            'The Deploy Server control is restricted to the SeAT account linked to Ipowimo or Turaneau.'
+            'The deployment control is restricted to accounts linked to Ipowimo or Turaneau.'
         );
     }
 
@@ -87,7 +84,7 @@ class DeployServerController extends Controller
     public function run(Request $request): RedirectResponse
     {
         $this->authorizeCharacter($request);
-        $validated = $request->validate(['script' => ['required', 'string', 'in:divine-reign,exploration,reactions']]);
+        $validated = $request->validate(['script' => ['required', 'string', 'in:rigauth']]);
         $key = $validated['script'];
 
         try {
