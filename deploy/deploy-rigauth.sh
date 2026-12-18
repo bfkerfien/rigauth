@@ -37,6 +37,7 @@ rollback() {
   if [[ "$SUCCESS" -eq 0 && "$DEPLOY_STARTED" -eq 1 && -s "$BACKUP/packages.tar.gz" ]]; then
     echo
     echo "Deployment failed. Restoring the previous application packages."
+    rm -rf "$PACKAGES_DIR/eveseat/web" "$PACKAGES_DIR/assetmgr" "$PACKAGES_DIR/seat-ship-production" "$PACKAGES_DIR/override.json"
     tar -xzf "$BACKUP/packages.tar.gz" -C "$PACKAGES_DIR" || true
     docker exec "$FRONT_CONTAINER" php artisan route:clear >/dev/null 2>&1 || true
     docker exec "$FRONT_CONTAINER" php artisan view:clear >/dev/null 2>&1 || true
@@ -71,6 +72,8 @@ else
 fi
 git -C "$REPO" pull --ff-only origin main
 [[ "$(git -C "$REPO" branch --show-current)" == "main" ]] || stop "Deployment must run from main."
+bash -n "$REPO/deploy/deploy-rigauth.sh"
+python3 -c 'import ast,pathlib; ast.parse(pathlib.Path("'"$REPO"'/deploy/rigauth-deploy-runner.py").read_text())'
 
 compose config --quiet
 docker inspect "$FRONT_CONTAINER" >/dev/null 2>&1 || stop "The running front application container was not found."
@@ -120,6 +123,21 @@ install -m 0644 "$REPO/seat-docker-override.json" "$PACKAGES_DIR/override.json"
 
 # Remove the retired generated ship tree; the current planner builds it from tracked data.
 rm -f "$WEB_OVERLAY/src/resources/views/reactions/ship-tree.blade.php"
+
+# Lint every tracked PHP source file in the live PHP runtime before migration or cache work.
+ACTIVE_PACKAGES_ROOT="$(dirname "$(dirname "$ACTIVE_WEB_ROOT")")"
+while IFS= read -r source_file; do
+  relative_path="${source_file#"$REPO/custom/seat-web/"}"
+  docker exec "$FRONT_CONTAINER" php -l "$ACTIVE_WEB_ROOT/$relative_path" >/dev/null
+done < <(find "$REPO/custom/seat-web" -type f -name '*.php' | sort)
+while IFS= read -r source_file; do
+  relative_path="${source_file#"$REPO/custom/assetmgr/"}"
+  docker exec "$FRONT_CONTAINER" php -l "$ACTIVE_PACKAGES_ROOT/assetmgr/$relative_path" >/dev/null
+done < <(find "$REPO/custom/assetmgr" -type f -name '*.php' | sort)
+while IFS= read -r source_file; do
+  relative_path="${source_file#"$REPO/custom/seat-ship-production/"}"
+  docker exec "$FRONT_CONTAINER" php -l "$ACTIVE_PACKAGES_ROOT/seat-ship-production/$relative_path" >/dev/null
+done < <(find "$REPO/custom/seat-ship-production" -type f -name '*.php' | sort)
 
 docker exec "$FRONT_CONTAINER" php artisan config:clear
 docker exec "$FRONT_CONTAINER" php artisan route:clear
