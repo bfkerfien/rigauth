@@ -51,7 +51,7 @@ docker exec "$FRONT_CONTAINER" sh -lc 'test -f artisan && php artisan --version'
 # SeAT 5 can load Seat\\Web classes from the persistent packages overlay through
 # Composer's override autoload, or from vendor. Resolve the actual provider path
 # at runtime instead of assuming either location.
-PROVIDER_FILE="$(docker exec "$FRONT_CONTAINER" php artisan tinker --execute='echo (new ReflectionClass(\\Seat\\Web\\WebServiceProvider::class))->getFileName();' | tail -n 1 | tr -d '\\r')"
+PROVIDER_FILE="$(docker exec "$FRONT_CONTAINER" php artisan tinker --execute='echo (new ReflectionClass(\Seat\Web\WebServiceProvider::class))->getFileName();' | tail -n 1 | tr -d '\r')"
 [[ -n "$PROVIDER_FILE" ]] || { echo "Could not resolve the active SeAT WebServiceProvider path."; exit 1; }
 ACTIVE_WEB_ROOT="$(dirname "$(dirname "$PROVIDER_FILE")")"
 [[ -f "$ACTIVE_WEB_ROOT/src/Http/routes.php" ]] || {
