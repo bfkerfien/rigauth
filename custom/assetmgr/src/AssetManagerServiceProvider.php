@@ -82,7 +82,7 @@ class AssetManagerServiceProvider extends AbstractSeatPlugin
         RateLimiter::for('assetmgr-esi', static fn () => Limit::perMinute((int) config('assetmgr.sync.requests_per_minute', 30)));
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SyncCharacters::class, SyncPrices::class, SyncCorporations::class, CaptureValuations::class, SyncWalletJournals::class, SyncWalletTransactions::class, SyncMarketOrders::class, SyncCorporationMarketOrders::class, SyncCorporationWalletJournals::class, SyncContracts::class]);
+            $this->commands([SyncCharacters::class, SyncPrices::class, SyncCorporations::class, CaptureValuations::class, SyncWalletJournals::class, SyncWalletTransactions::class, SyncMarketOrders::class, SyncCorporationMarketOrders::class, SyncCorporationWalletJournals::class, SyncContracts::class, SyncFinanceLedger::class]);
             if (config('assetmgr.enabled', false) && config('assetmgr.sync.enabled', false)) {
                 $this->app->booted(function (): void {
                     $schedule = $this->app->make(Schedule::class);
