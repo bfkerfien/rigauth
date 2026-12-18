@@ -21,9 +21,7 @@ LOG_DIR = Path("/var/log/rigauth-deploy")
 LOCK_FILE = STATE_DIR / "deploy.lock"
 STATE_FILE = STATE_DIR / "status.json"
 ALLOWED = {
-    "divine-reign": REPO / "deploy-divine-reign.sh",
-    "exploration": REPO / "deploy-exploration.sh",
-    "reactions": REPO / "deploy-reactions.sh",
+    "rigauth": REPO / "deploy" / "deploy-rigauth.sh",
 }
 state_lock = threading.Lock()
 seen_signatures = {}
