@@ -33,6 +33,7 @@ jobs:
           cp .env.example .env
           sed -i 's|^APP_URL=.*|APP_URL=https://rigauth.test|' .env
           sed -i 's|^RIGAUTH_DOMAIN=.*|RIGAUTH_DOMAIN=rigauth.test|' .env
+          sed -i 's|^RIGAUTH_ROOT_DOMAIN=.*|RIGAUTH_ROOT_DOMAIN=www.rigauth.test|' .env
           sed -i 's|^EVE_SSO_REDIRECT_URI=.*|EVE_SSO_REDIRECT_URI=https://rigauth.test/auth/eve/callback|' .env
           sed -i 's|^DB_PASSWORD=.*|DB_PASSWORD=ci-db-password|' .env
           sed -i 's|^DB_ROOT_PASSWORD=.*|DB_ROOT_PASSWORD=ci-root-password|' .env

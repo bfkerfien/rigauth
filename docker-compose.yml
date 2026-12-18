@@ -21,7 +21,7 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=${RIGAUTH_TRAEFIK_NETWORK:-traefik}"
-      - "traefik.http.routers.rigauth.rule=Host(`${RIGAUTH_DOMAIN}`)"
+      - "traefik.http.routers.rigauth.rule=Host(`${RIGAUTH_DOMAIN}`) || Host(`${RIGAUTH_ROOT_DOMAIN}`)"
       - "traefik.http.routers.rigauth.entrypoints=${RIGAUTH_TRAEFIK_ENTRYPOINT:-websecure}"
       - "traefik.http.routers.rigauth.tls=true"
       - "traefik.http.routers.rigauth.tls.certresolver=${RIGAUTH_TRAEFIK_CERTRESOLVER:-letsencrypt}"

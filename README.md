@@ -1,6 +1,6 @@
 # Rigauth
 
-Rigauth is the Triglavian Consortium's web application. It is hosted on the application server and accessed through a browser.
+Rigauth is the Triglavian Consortium's web application. It is hosted on the application server and accessed through a browser at `https://auth.triglavianconsortium.com` and `https://triglavianconsortium.com`.
 
 ## Core runtime
 

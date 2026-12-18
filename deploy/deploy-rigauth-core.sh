@@ -23,7 +23,7 @@ if ! grep -Eq '^APP_KEY=base64:[A-Za-z0-9+/]{43}=$' .env; then
   KEY="$(openssl rand -base64 32 | tr -d '\n')"
   if grep -q '^APP_KEY=' .env; then sed -i "s|^APP_KEY=.*|APP_KEY=base64:$KEY|" .env; else printf '\nAPP_KEY=base64:%s\n' "$KEY" >> .env; fi
 fi
-for key in APP_URL RIGAUTH_DOMAIN DB_DATABASE DB_USERNAME DB_PASSWORD DB_ROOT_PASSWORD EVE_SSO_CLIENT_ID EVE_SSO_CLIENT_SECRET EVE_SSO_REDIRECT_URI; do
+for key in APP_URL RIGAUTH_DOMAIN RIGAUTH_ROOT_DOMAIN DB_DATABASE DB_USERNAME DB_PASSWORD DB_ROOT_PASSWORD EVE_SSO_CLIENT_ID EVE_SSO_CLIENT_SECRET EVE_SSO_REDIRECT_URI; do
   value="$(env_value "$key")"
   [[ -n "$value" ]] || fail "$key is empty in .env."
   [[ "$value" != *"example.com"* ]] || fail "$key still contains the example domain."
