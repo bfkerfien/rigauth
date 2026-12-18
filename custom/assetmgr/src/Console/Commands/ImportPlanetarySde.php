@@ -1,11 +1,11 @@
 <?php
 
-namespace Triglavian\\AssetManager\\Console\\Commands;
+namespace Triglavian\AssetManager\Console\Commands;
 
-use Illuminate\\Console\\Command;
-use Illuminate\\Database\\Schema\\Blueprint;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Schema;
+use Illuminate\Console\Command;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
 /**
@@ -79,7 +79,7 @@ class ImportPlanetarySde extends Command
 
             $this->info('Imported/updated ' . count($schematicRows) . ' planetary schematics and ' . count($mapRows) . ' schematic type mappings.');
             return self::SUCCESS;
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             $this->error('Planetary SDE import failed: ' . $exception->getMessage());
             report($exception);
             return self::FAILURE;
@@ -90,8 +90,8 @@ class ImportPlanetarySde extends Command
     {
         if (!is_dir($directory)) return null;
         $wanted = array_fill_keys(array_map('strtolower', $names), true);
-        $iterator = new \\RecursiveIteratorIterator(
-            new \\RecursiveDirectoryIterator($directory, \\FilesystemIterator::SKIP_DOTS)
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS)
         );
         foreach ($iterator as $file) {
             if ($file->isFile() && isset($wanted[strtolower($file->getFilename())]) && $file->isReadable()) {
