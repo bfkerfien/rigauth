@@ -103,7 +103,7 @@
         <li class="nav-item">
           <a href="{{ route('seatcore::deploy-server.index') }}" class="nav-link {{ Request::segment(1) === 'deploy-server' ? 'active' : null }}">
             <i class="nav-icon fas fa-server"></i>
-            <p>Deploy Server</p>
+            <p>Deploy Rigauth</p>
           </a>
         </li>
         @endif
