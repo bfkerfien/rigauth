@@ -10,6 +10,7 @@ DEPLOY_STARTED=0
 DEPLOY_SUCCEEDED=0
 rollback_on_failure() {
   status=$?
+  if [[ -n "${LEGACY_EXPORT:-}" ]]; then rm -f "$LEGACY_EXPORT"; fi
   if [[ "$DEPLOY_STARTED" -eq 1 && "$DEPLOY_SUCCEEDED" -ne 1 ]]; then
     compose stop web worker scheduler app >/dev/null 2>&1 || true
   fi
@@ -34,7 +35,6 @@ if [[ -z "$LEGACY_FRONT" ]]; then
   LEGACY_FRONT="$(docker ps --format '{{.Names}} {{.Label "com.docker.compose.service"}}' | awk '$2 == "front" {print $1; exit}')"
 fi
 LEGACY_EXPORT="$(mktemp)"
-trap 'rm -f "$LEGACY_EXPORT"; rollback_on_failure' EXIT
 if [[ -n "$LEGACY_FRONT" ]] && docker inspect "$LEGACY_FRONT" >/dev/null 2>&1; then
   docker exec "$LEGACY_FRONT" printenv > "$LEGACY_EXPORT" 2>/dev/null || : 
 fi
