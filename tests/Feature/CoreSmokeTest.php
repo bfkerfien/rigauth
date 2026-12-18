@@ -2,16 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class CoreSmokeTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_home_page_loads_for_a_guest(): void
     {
-        $this->get('/')
-            ->assertOk()
-            ->assertSee('Rigauth')
-            ->assertSee('Sign in with EVE Online');
+        $this->get('/')->assertOk()->assertSee('Rigauth')->assertSee('Sign in with EVE Online');
     }
 
     public function test_laravel_health_endpoint_is_available(): void
@@ -21,11 +23,7 @@ class CoreSmokeTest extends TestCase
 
     public function test_eve_sso_requires_configuration_before_redirecting(): void
     {
-        config([
-            'services.eve.client_id' => null,
-            'services.eve.redirect_uri' => null,
-        ]);
-
+        config(['services.eve.client_id' => null, 'services.eve.redirect_uri' => null]);
         $this->get('/auth/eve')->assertServiceUnavailable();
     }
 
@@ -36,16 +34,56 @@ class CoreSmokeTest extends TestCase
             'services.eve.redirect_uri' => 'https://rigauth.example.com/auth/eve/callback',
             'services.eve.scopes' => [],
         ]);
-
         $response = $this->get('/auth/eve');
         $response->assertRedirect();
-
         $redirect = parse_url($response->headers->get('Location'));
         parse_str($redirect['query'] ?? '', $query);
-
         $this->assertSame('test-client-id', $query['client_id'] ?? null);
         $this->assertSame('https://rigauth.example.com/auth/eve/callback', $query['redirect_uri'] ?? null);
         $this->assertNotEmpty($query['state'] ?? null);
         $this->assertSame($query['state'], session('eve_sso_state'));
+    }
+
+    public function test_callback_rejects_a_state_that_does_not_match_the_session(): void
+    {
+        $this->withSession(['eve_sso_state' => 'expected-state'])
+            ->get('/auth/eve/callback?code=authorization-code&state=wrong-state')
+            ->assertBadRequest();
+    }
+
+    public function test_callback_creates_an_authenticated_user_and_encrypts_tokens(): void
+    {
+        config([
+            'services.eve.client_id' => 'test-client-id',
+            'services.eve.client_secret' => 'test-client-secret',
+            'services.eve.redirect_uri' => 'https://rigauth.example.com/auth/eve/callback',
+            'services.eve.admin_character_ids' => [123456],
+        ]);
+        Http::fake([
+            'login.eveonline.com/v2/oauth/token' => Http::response([
+                'access_token' => 'access-token-secret',
+                'refresh_token' => 'refresh-token-secret',
+                'expires_in' => 1200,
+            ]),
+            'login.eveonline.com/oauth/verify' => Http::response([
+                'CharacterID' => 123456,
+                'CharacterName' => 'Test Capsuleer',
+                'CharacterOwnerHash' => 'owner-hash-secret',
+                'Scopes' => 'esi-assets.read_assets.v1',
+            ]),
+        ]);
+        $response = $this->withSession(['eve_sso_state' => 'valid-state'])
+            ->get('/auth/eve/callback?code=authorization-code&state=valid-state');
+        $response->assertRedirect(route('home'));
+        $this->assertAuthenticated();
+        $user = User::query()->where('character_id', 123456)->firstOrFail();
+        $this->assertSame('Test Capsuleer', $user->character_name);
+        $this->assertTrue($user->is_admin);
+        $this->assertSame('access-token-secret', $user->access_token);
+        $this->assertSame('refresh-token-secret', $user->refresh_token);
+        $this->assertSame('owner-hash-secret', $user->character_owner_hash);
+        $this->assertNotSame('access-token-secret', $user->getRawOriginal('access_token'));
+        $this->assertNotSame('refresh-token-secret', $user->getRawOriginal('refresh_token'));
+        $this->assertNotSame('owner-hash-secret', $user->getRawOriginal('character_owner_hash'));
     }
 }

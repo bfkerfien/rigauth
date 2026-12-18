@@ -1,46 +1,54 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 REPO=/opt/rigauth
+PROJECT=rigauth-core
 cd "$REPO"
-[[ "$EUID" -eq 0 ]] || { echo "Run with sudo." >&2; exit 1; }
-[[ -d .git ]] || { echo "Rigauth checkout not found at $REPO." >&2; exit 1; }
-[[ "$(git remote get-url origin)" == "https://github.com/bfkerfien/rigauth.git" ]] || { echo "Unexpected repository origin." >&2; exit 1; }
-[[ -z "$(git status --porcelain)" ]] || { git status --short; echo "Working tree is not clean; refusing deployment." >&2; exit 1; }
+fail() { echo "ERROR: $*" >&2; exit 1; }
+env_value() { awk -F= -v key="$1" '$1 == key {sub(/^[^=]*=/, ""); value=$0} END {print value}' .env; }
+[[ "$EUID" -eq 0 ]] || fail "Run with sudo."
+[[ -d .git ]] || fail "Rigauth checkout not found at $REPO."
+[[ "$(git remote get-url origin)" == "https://github.com/bfkerfien/rigauth.git" ]] || fail "Unexpected repository origin."
+[[ -z "$(git status --porcelain)" ]] || { git status --short; fail "Working tree is not clean; refusing deployment."; }
 git fetch --no-tags origin main
 git switch main
 git pull --ff-only origin main
-[[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || { echo "Local main is not synchronized with origin/main." >&2; exit 1; }
+[[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || fail "Local main is not synchronized with origin/main."
 if [[ ! -f .env ]]; then
-  cp .env.example .env
-  chmod 600 .env
-  echo "Created .env. Set APP_URL, RIGAUTH_DOMAIN, database passwords and EVE SSO credentials, then run this script again." >&2
+  install -m 0600 .env.example .env
+  echo "Created /opt/rigauth/.env. Configure the required production values, then run this script again."
   exit 2
 fi
-grep -q '^APP_KEY=base64:[^[:space:]]' .env || {
+chmod 0600 .env
+if ! grep -Eq '^APP_KEY=base64:[A-Za-z0-9+/]{43}=$' .env; then
   KEY="$(openssl rand -base64 32 | tr -d '\n')"
-  sed -i "s|^APP_KEY=.*|APP_KEY=base64:$KEY|" .env
-  grep -q '^APP_KEY=' .env || printf '\nAPP_KEY=base64:%s\n' "$KEY" >> .env
-  chmod 600 .env
-}
-docker compose -p rigauth-core config --quiet
-docker compose -p rigauth-core build app
-docker compose -p rigauth-core up -d
-docker compose -p rigauth-core exec -T app php artisan migrate --force
-docker compose -p rigauth-core exec -T app php artisan optimize
-PORT="$(sed -n 's/^RIGAUTH_HTTP_PORT=//p' .env | tail -n1)"
-PORT="${PORT:-8080}"
-python3 - "$PORT" <<'PY'
-import sys,time,urllib.request
-url=f"http://127.0.0.1:{sys.argv[1]}/up"
-for _ in range(30):
-    try:
-        with urllib.request.urlopen(url,timeout=3) as response:
-            if response.status == 200:
-                print("Rigauth core health check passed.")
-                break
-    except Exception:
-        time.sleep(2)
-else:
-    raise SystemExit("Rigauth core health check failed; inspect: docker compose -p rigauth-core logs --tail=100")
-PY
-echo "Rigauth core deployment completed. Existing feature source directories were not modified."
+  if grep -q '^APP_KEY=' .env; then sed -i "s|^APP_KEY=.*|APP_KEY=base64:$KEY|" .env; else printf '\nAPP_KEY=base64:%s\n' "$KEY" >> .env; fi
+fi
+for key in APP_URL RIGAUTH_DOMAIN DB_DATABASE DB_USERNAME DB_PASSWORD DB_ROOT_PASSWORD EVE_SSO_CLIENT_ID EVE_SSO_CLIENT_SECRET EVE_SSO_REDIRECT_URI; do
+  value="$(env_value "$key")"
+  [[ -n "$value" ]] || fail "$key is empty in .env."
+  [[ "$value" != *"example.com"* ]] || fail "$key still contains the example domain."
+done
+[[ "$(env_value APP_DEBUG)" == "false" ]] || fail "APP_DEBUG must be false in production."
+[[ "$(env_value APP_ENV)" == "production" ]] || fail "APP_ENV must be production."
+[[ "$(env_value REDIS_CLIENT)" == "predis" ]] || fail "REDIS_CLIENT must be predis."
+DOMAIN="$(env_value RIGAUTH_DOMAIN)"
+[[ "$(env_value APP_URL)" == "https://$DOMAIN" ]] || fail "APP_URL must be https://$DOMAIN."
+[[ "$(env_value EVE_SSO_REDIRECT_URI)" == "https://$DOMAIN/auth/eve/callback" ]] || fail "EVE_SSO_REDIRECT_URI must match the public callback URL."
+TRAEFIK_NETWORK="$(env_value RIGAUTH_TRAEFIK_NETWORK)"
+TRAEFIK_NETWORK="${TRAEFIK_NETWORK:-traefik}"
+docker network inspect "$TRAEFIK_NETWORK" >/dev/null 2>&1 || fail "Docker proxy network '$TRAEFIK_NETWORK' does not exist."
+docker compose -p "$PROJECT" config --quiet
+docker compose -p "$PROJECT" build --pull app
+docker compose -p "$PROJECT" up -d
+docker compose -p "$PROJECT" exec -T app php artisan migrate --force
+docker compose -p "$PROJECT" exec -T app php artisan optimize
+for attempt in $(seq 1 30); do
+  if docker compose -p "$PROJECT" exec -T web sh -lc 'wget -q -O /dev/null http://127.0.0.1:8080/up'; then
+    echo "Rigauth core health check passed."
+    exit 0
+  fi
+  sleep 2
+done
+docker compose -p "$PROJECT" ps >&2
+docker compose -p "$PROJECT" logs --tail=100 >&2
+fail "Rigauth core health check failed."
