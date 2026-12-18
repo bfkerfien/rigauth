@@ -16,7 +16,9 @@ use Triglavian\AssetManager\Console\Commands\SyncWalletTransactions;
 use Triglavian\AssetManager\Console\Commands\SyncMarketOrders;
 use Triglavian\AssetManager\Console\Commands\SyncCorporationMarketOrders;
 use Triglavian\AssetManager\Console\Commands\SyncCorporationWalletJournals;
-use Triglavian\AssetManager\Console\Commands\SyncContracts;\nuse Triglavian\AssetManager\Console\Commands\SyncFinanceLedger;\nuse Triglavian\AssetManager\Console\Commands\ImportPlanetarySde;
+use Triglavian\AssetManager\Console\Commands\SyncContracts;
+use Triglavian\AssetManager\Console\Commands\SyncFinanceLedger;
+use Triglavian\AssetManager\Console\Commands\ImportPlanetarySde;
 use Triglavian\AssetManager\Services\Assets\AssetSnapshotSource;
 use Triglavian\AssetManager\Services\Assets\EsiAssetSnapshotSource;
 use Triglavian\AssetManager\Services\Assets\AssetAccessTokenProvider;
@@ -82,7 +84,7 @@ class AssetManagerServiceProvider extends AbstractSeatPlugin
         RateLimiter::for('assetmgr-esi', static fn () => Limit::perMinute((int) config('assetmgr.sync.requests_per_minute', 30)));
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SyncCharacters::class, SyncPrices::class, SyncCorporations::class, CaptureValuations::class, SyncWalletJournals::class, SyncWalletTransactions::class, SyncMarketOrders::class, SyncCorporationMarketOrders::class, SyncCorporationWalletJournals::class, SyncContracts::class, SyncFinanceLedger::class, ImportPlanetarySde::class, SyncFinanceLedger::class, ImportPlanetarySde::class]);
+            $this->commands([SyncCharacters::class, SyncPrices::class, SyncCorporations::class, CaptureValuations::class, SyncWalletJournals::class, SyncWalletTransactions::class, SyncMarketOrders::class, SyncCorporationMarketOrders::class, SyncCorporationWalletJournals::class, SyncContracts::class, SyncFinanceLedger::class, ImportPlanetarySde::class]);
             if (config('assetmgr.enabled', false) && config('assetmgr.sync.enabled', false)) {
                 $this->app->booted(function (): void {
                     $schedule = $this->app->make(Schedule::class);
@@ -94,6 +96,11 @@ class AssetManagerServiceProvider extends AbstractSeatPlugin
                         ->everyFifteenMinutes()
                         ->withoutOverlapping();
                     $schedule->command('assetmgr:sync-wallet-transactions')
+                        ->everyFifteenMinutes()
+                        ->withoutOverlapping();
+
+                    // Mirror the native Asset Manager wallet journals into the legacy Finance ledger.
+                    $schedule->command('assetmgr:sync-finance-ledger')
                         ->everyFifteenMinutes()
                         ->withoutOverlapping();
 
