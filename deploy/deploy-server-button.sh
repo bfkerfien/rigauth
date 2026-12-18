@@ -54,22 +54,13 @@ docker exec "$FRONT_CONTAINER" sh -lc 'test -f artisan && php artisan --version'
 PROVIDER_FILE="$(docker exec "$FRONT_CONTAINER" php artisan tinker --execute='echo (new ReflectionClass(\Seat\Web\WebServiceProvider::class))->getFileName();' | tail -n 1 | tr -d '\r')"
 [[ -n "$PROVIDER_FILE" ]] || { echo "Could not resolve the active SeAT WebServiceProvider path."; exit 1; }
 
-# Provider classes are not guaranteed to sit at a fixed depth beneath the
-# package root. Walk upward until the package's route entrypoint is found.
-ACTIVE_WEB_ROOT=""
-SEARCH_DIR="$(dirname "$PROVIDER_FILE")"
-while [[ "$SEARCH_DIR" != "/" ]]; do
-  # WebServiceProvider.php is directly inside the package's src directory.
-  # Its routes entrypoint is therefore Http/routes.php relative to SEARCH_DIR.
-  if [[ -f "$SEARCH_DIR/Http/routes.php" ]]; then
-    ACTIVE_WEB_ROOT="$(dirname "$SEARCH_DIR")"
-    break
-  fi
-  SEARCH_DIR="$(dirname "$SEARCH_DIR")"
-done
-[[ -n "$ACTIVE_WEB_ROOT" ]] || {
-  echo "Could not find Http/routes.php above active provider: $PROVIDER_FILE"
-  echo "Expected package entrypoint: $(dirname "$PROVIDER_FILE")/Http/routes.php"
+# Reflection returns a path inside the container, not on this host. The
+# SeAT WebServiceProvider is in <package-root>/src, so resolve the package root
+# from that path and validate the route entrypoint inside the container.
+ACTIVE_WEB_ROOT="$(dirname "$(dirname "$PROVIDER_FILE")")"
+docker exec "$FRONT_CONTAINER" sh -lc 'test -f "$1/src/Http/routes.php"' sh "$ACTIVE_WEB_ROOT" || {
+  echo "Active provider package does not contain src/Http/routes.php: $ACTIVE_WEB_ROOT"
+  echo "Provider reported by Laravel: $PROVIDER_FILE"
   exit 1
 }
 echo "Active SeAT web provider: $PROVIDER_FILE"
