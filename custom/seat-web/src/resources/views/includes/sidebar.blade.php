@@ -89,8 +89,14 @@
         @php
           $deployServerUser = auth()->user();
           $deployServerCharacterAccess = $deployServerUser && $deployServerUser->characters->contains(function ($character) {
-            $name = strtolower((string) ($character->name ?? $character->character_name ?? ''));
-            return in_array($name, ['ipowimo', 'turaneau'], true);
+            $names = [$character->name ?? null, $character->character_name ?? null];
+            foreach ($names as $value) {
+              $name = mb_strtolower(trim((string) $value));
+              if (in_array($name, ['ipowimo', 'turaneau', "turaneau's ghost"], true)) {
+                return true;
+              }
+            }
+            return false;
           });
         @endphp
         @if($deployServerCharacterAccess)
