@@ -48,6 +48,18 @@ git pull --ff-only origin main
 docker inspect "$FRONT_CONTAINER" >/dev/null 2>&1 || { echo "Could not inspect SeAT front container: $FRONT_CONTAINER"; exit 1; }
 docker exec "$FRONT_CONTAINER" sh -lc 'test -f artisan && php artisan --version' >/dev/null || { echo "Selected container is not a working SeAT Laravel container: $FRONT_CONTAINER"; exit 1; }
 
+# SeAT 5 can load Seat\\Web classes from the persistent packages overlay through
+# Composer's override autoload, or from vendor. Resolve the actual provider path
+# at runtime instead of assuming either location.
+PROVIDER_FILE="$(docker exec "$FRONT_CONTAINER" php artisan tinker --execute='echo (new ReflectionClass(\\Seat\\Web\\WebServiceProvider::class))->getFileName();' | tail -n 1 | tr -d '\\r')"
+[[ -n "$PROVIDER_FILE" ]] || { echo "Could not resolve the active SeAT WebServiceProvider path."; exit 1; }
+ACTIVE_WEB_ROOT="$(dirname "$(dirname "$PROVIDER_FILE")")"
+[[ -f "$ACTIVE_WEB_ROOT/src/Http/routes.php" ]] || {
+  echo "Resolved SeAT package path does not contain src/Http/routes.php: $ACTIVE_WEB_ROOT"
+  exit 1
+}
+echo "Active SeAT web package: $ACTIVE_WEB_ROOT"
+
 for rel in "${FILES[@]}"; do
   [[ -f "$REPO/custom/seat-web/$rel" ]] || { echo "Missing repository source: custom/seat-web/$rel"; exit 1; }
 done
@@ -66,7 +78,7 @@ rollback() {
       if [[ -f "$BACKUP/$rel.__MISSING" ]]; then rm -f "$WEB/$rel"
       elif [[ -f "$BACKUP/$rel" ]]; then install -D -m 0644 "$BACKUP/$rel" "$WEB/$rel"; fi
     done
-    docker cp "$WEB/." "$FRONT_CONTAINER:/var/www/seat/vendor/eveseat/web/" >/dev/null 2>&1 || true
+    docker cp "$WEB/." "$FRONT_CONTAINER:$ACTIVE_WEB_ROOT/" >/dev/null 2>&1 || true
     docker exec "$FRONT_CONTAINER" php artisan route:clear >/dev/null 2>&1 || true
     docker exec "$FRONT_CONTAINER" php artisan view:clear >/dev/null 2>&1 || true
   fi
@@ -78,10 +90,9 @@ for rel in "${FILES[@]}"; do
   install -D -m 0644 "$REPO/custom/seat-web/$rel" "$WEB/$rel"
 done
 
-# SeAT loads eveseat/web from Composer vendor, not the packages overlay mount.
-# Copy the complete overlay into the live package so Laravel sees the routes,
-# controllers and views from the same source tree.
-docker cp "$WEB/." "$FRONT_CONTAINER:/var/www/seat/vendor/eveseat/web/"
+# Copy the overlay into the exact package directory containing the provider
+# Laravel actually booted. This honors seat-docker-override.json's PSR-4 map.
+docker cp "$WEB/." "$FRONT_CONTAINER:$ACTIVE_WEB_ROOT/"
 
 docker exec "$FRONT_CONTAINER" php artisan route:clear
 docker exec "$FRONT_CONTAINER" php artisan view:clear
