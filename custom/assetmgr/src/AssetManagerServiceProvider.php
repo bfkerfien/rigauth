@@ -83,12 +83,28 @@ class AssetManagerServiceProvider extends AbstractSeatPlugin
 
         if ($this->app->runningInConsole()) {
             $this->commands([SyncCharacters::class, SyncPrices::class, SyncCorporations::class, CaptureValuations::class, SyncWalletJournals::class, SyncWalletTransactions::class, SyncMarketOrders::class, SyncCorporationMarketOrders::class, SyncCorporationWalletJournals::class, SyncContracts::class]);
-            if (config('assetmgr.enabled', false) && config('assetmgr.sync.enabled', false) && config('assetmgr.corporation_sync_enabled', false)) {
+            if (config('assetmgr.enabled', false) && config('assetmgr.sync.enabled', false)) {
                 $this->app->booted(function (): void {
-                    $this->app->make(Schedule::class)
-                        ->command('assetmgr:sync-corporations')
+                    $schedule = $this->app->make(Schedule::class);
+
+                    // Keep character wallet journals and transactions flowing into the
+                    // native Asset Manager ledger. ESI cache expiry guards prevent
+                    // unnecessary requests between eligible refreshes.
+                    $schedule->command('assetmgr:sync-wallet-journals')
                         ->everyFifteenMinutes()
                         ->withoutOverlapping();
+                    $schedule->command('assetmgr:sync-wallet-transactions')
+                        ->everyFifteenMinutes()
+                        ->withoutOverlapping();
+
+                    if (config('assetmgr.corporation_sync_enabled', false)) {
+                        $schedule->command('assetmgr:sync-corporations')
+                            ->everyFifteenMinutes()
+                            ->withoutOverlapping();
+                        $schedule->command('assetmgr:sync-corporation-wallet-journals')
+                            ->everyFifteenMinutes()
+                            ->withoutOverlapping();
+                    }
                 });
             }
         }
