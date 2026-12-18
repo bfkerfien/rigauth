@@ -21,11 +21,12 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=${RIGAUTH_TRAEFIK_NETWORK:-traefik}"
-      - "traefik.http.routers.rigauth.rule=Host(`${RIGAUTH_DOMAIN}`) || Host(`${RIGAUTH_ROOT_DOMAIN}`)"
-      - "traefik.http.routers.rigauth.entrypoints=${RIGAUTH_TRAEFIK_ENTRYPOINT:-websecure}"
-      - "traefik.http.routers.rigauth.tls=true"
-      - "traefik.http.routers.rigauth.tls.certresolver=${RIGAUTH_TRAEFIK_CERTRESOLVER:-letsencrypt}"
-      - "traefik.http.services.rigauth.loadbalancer.server.port=8080"
+      - "traefik.http.routers.rigauth-core.rule=Host(`${RIGAUTH_DOMAIN}`) || Host(`${RIGAUTH_ROOT_DOMAIN}`)"
+      - "traefik.http.routers.rigauth-core.priority=1000"
+      - "traefik.http.routers.rigauth-core.entrypoints=${RIGAUTH_TRAEFIK_ENTRYPOINT:-websecure}"
+      - "traefik.http.routers.rigauth-core.tls=true"
+      - "traefik.http.routers.rigauth-core.tls.certresolver=${RIGAUTH_TRAEFIK_CERTRESOLVER:-letsencrypt}"
+      - "traefik.http.services.rigauth-core.loadbalancer.server.port=8080"
   worker:
     image: rigauth/app:latest
     env_file: .env

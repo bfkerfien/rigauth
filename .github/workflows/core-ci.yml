@@ -22,6 +22,8 @@ jobs:
         run: composer validate --strict
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
+      - name: Check deployment script syntax
+        run: bash -n deploy/deploy-rigauth-core.sh
       - name: Check PHP syntax
         run: find app bootstrap config database routes tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Verify registered routes
