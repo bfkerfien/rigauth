@@ -171,7 +171,7 @@ done
 
 ARTISAN_COMMANDS="$(docker exec "$FRONT_CONTAINER" php artisan list --raw 2>&1)" || stop "Could not inspect registered background commands."
 printf '%s\n' "$ARTISAN_COMMANDS" | grep -q '^assetmgr:' || stop "Asset Manager background commands were not registered."
-for artisan_command in assetmgr:sync-finance-ledger assetmgr:import-planetary-sde; do
+for artisan_command in assetmgr:sync-finance-ledger assetmgr:reconcile-finance-sessions assetmgr:import-planetary-sde; do
   printf '%s\n' "$ARTISAN_COMMANDS" | grep -Fqx "$artisan_command" || stop "Required command is not registered: $artisan_command"
 done
 
