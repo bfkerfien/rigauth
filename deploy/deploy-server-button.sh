@@ -6,7 +6,7 @@ SEAT_DIR="/opt/seat-docker"
 WEB="$SEAT_DIR/packages/eveseat/web"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP="/root/rigauth-deploy-button-backup-$STAMP"
-FRONT_CONTAINER="${SEAT_FRONT_CONTAINER:-}"
+FRONT_CONTAINER="${SEAT_FRONT_CONTAINER:-rigauth-front-1}"
 FILES=(
   "src/Http/routes.php"
   "src/Http/Controllers/DeployServerController.php"
@@ -39,17 +39,7 @@ git pull --ff-only origin main
 }
 
 [[ -d "$WEB" ]] || { echo "Missing SeAT web source at $WEB."; exit 1; }
-if [[ -z "$FRONT_CONTAINER" ]]; then
-  # Do not assume a Compose project name, compose file, or service name.
-  # Find the running container that actually hosts the SeAT Laravel app.
-  while IFS= read -r candidate; do
-    [[ -n "$candidate" ]] || continue
-    if docker exec "$candidate" sh -lc 'test -f artisan && php artisan --version >/dev/null 2>&1' >/dev/null 2>&1; then
-      FRONT_CONTAINER="$candidate"
-      break
-    fi
-  done < <(docker ps -q)
-fi
+# Use the known SeAT front container, never an arbitrary worker or scheduler.
 [[ -n "$FRONT_CONTAINER" ]] || {
   echo "Could not identify a running SeAT Laravel container."
   echo "No container was changed. Set SEAT_FRONT_CONTAINER to the correct running container ID/name and rerun."
@@ -106,7 +96,16 @@ fi
 
 bash "$REPO/deploy/install-deploy-runner.sh"
 
-echo "Deploy Server controls installed. Squads navigation and routes are disabled."
+# The runner installer restarts the front container to load the new environment.
+# Verify the routes again against the restarted live front container.
+docker exec "$FRONT_CONTAINER" php artisan route:list --path=deploy-server | grep -q 'deploy-server' || {
+  echo "Deploy Server routes are missing after runner installation."
+  exit 1
+}
+docker exec "$FRONT_CONTAINER" php artisan view:clear
+docker exec "$FRONT_CONTAINER" php artisan view:cache
+echo "SUCCESS: Deploy Server routes and views are installed on $FRONT_CONTAINER."
+echo "The sidebar entry is enabled for accounts linked to Ipowimo or Turaneau."
 echo "Backup retained at $BACKUP"
 SUCCESS=1
 trap - EXIT
