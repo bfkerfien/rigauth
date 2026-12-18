@@ -88,9 +88,15 @@ class ImportPlanetarySde extends Command
 
     private function findFile(string $directory, array $names): ?string
     {
-        foreach ($names as $name) {
-            $path = $directory . DIRECTORY_SEPARATOR . $name;
-            if (is_file($path) && is_readable($path)) return $path;
+        if (!is_dir($directory)) return null;
+        $wanted = array_fill_keys(array_map('strtolower', $names), true);
+        $iterator = new \\RecursiveIteratorIterator(
+            new \\RecursiveDirectoryIterator($directory, \\FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($iterator as $file) {
+            if ($file->isFile() && isset($wanted[strtolower($file->getFilename())]) && $file->isReadable()) {
+                return $file->getPathname();
+            }
         }
         return null;
     }
