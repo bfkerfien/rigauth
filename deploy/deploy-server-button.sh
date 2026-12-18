@@ -59,15 +59,17 @@ PROVIDER_FILE="$(docker exec "$FRONT_CONTAINER" php artisan tinker --execute='ec
 ACTIVE_WEB_ROOT=""
 SEARCH_DIR="$(dirname "$PROVIDER_FILE")"
 while [[ "$SEARCH_DIR" != "/" ]]; do
-  if [[ -f "$SEARCH_DIR/src/Http/routes.php" ]]; then
-    ACTIVE_WEB_ROOT="$SEARCH_DIR"
+  # WebServiceProvider.php is directly inside the package's src directory.
+  # Its routes entrypoint is therefore Http/routes.php relative to SEARCH_DIR.
+  if [[ -f "$SEARCH_DIR/Http/routes.php" ]]; then
+    ACTIVE_WEB_ROOT="$(dirname "$SEARCH_DIR")"
     break
   fi
   SEARCH_DIR="$(dirname "$SEARCH_DIR")"
 done
 [[ -n "$ACTIVE_WEB_ROOT" ]] || {
-  echo "Could not find src/Http/routes.php above active provider: $PROVIDER_FILE"
-  echo "Checked package overlay: $WEB/src/Http/routes.php"
+  echo "Could not find Http/routes.php above active provider: $PROVIDER_FILE"
+  echo "Expected package entrypoint: $(dirname "$PROVIDER_FILE")/Http/routes.php"
   exit 1
 }
 echo "Active SeAT web provider: $PROVIDER_FILE"
