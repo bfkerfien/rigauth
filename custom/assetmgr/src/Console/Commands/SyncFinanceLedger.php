@@ -1,10 +1,10 @@
 <?php
 
-namespace Triglavian\\AssetManager\\Console\\Commands;
+namespace Triglavian\AssetManager\Console\Commands;
 
-use Illuminate\\Console\\Command;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Schema;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Mirrors the native Asset Manager ESI wallet journals into the legacy
